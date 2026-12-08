@@ -1,0 +1,14 @@
+{
+  "name": "flowengine-studio",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "^24.11.0 || ^26.14.0"
+  },
+  "scripts": {
+    "build": "turbo run build"
+  },
+  "devDependencies": {
+    "turbo": "2.11.14"
+  }
+}
