@@ -1,0 +1,8 @@
+version = 1
+revision = 3
+requires-python = ">=3.12.14, <3.13"
+
+[[package]]
+name = "flowengine-ai-service"
+version = "0.1.0"
+source = { virtual = "." }
