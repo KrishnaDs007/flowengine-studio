@@ -100,6 +100,12 @@ Pinned Prettier 3.10.1. Run pnpm run format:check to check web, API, and shared 
 
 ## Setup Task 10 · Python quality checks
 
-**Status** · Ready for review
+**Status** · Committed in 52bc9f8
 
 From apps/ai-service, run `uv run --locked ruff check` to lint and `uv run --locked ruff format --check` to check formatting. Ruff 0.17.7 is pinned in the development dependency group. Locked sync, both checks, an unused-import example, and the production sync dry run passed on Windows.
+
+## Setup Task 11 · API environment validation
+
+**Status** · Ready for review
+
+The API validates API_PORT before startup and reads the optional repository .env through Node. The default remains port 4000 on loopback. Frozen install, formatting, lint, typecheck, build, and startup checks passed on Windows. Seven malformed or out-of-range values were rejected.
