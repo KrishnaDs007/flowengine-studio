@@ -6,7 +6,7 @@ Send explicit draft revisions with mutations. Scope Idempotency-Key by workspace
 
 ## Service liveness
 
-The API starter serves GET /health on http://127.0.0.1:4000. It returns HTTP 200 with a JSON status of ok when the process can serve requests. It does not check database, worker, or provider readiness. Build and start the API from the repository root.
+By default, the API starter serves GET /health on http://127.0.0.1:4000. Set API_PORT in the process environment or the optional root .env file to use a different loopback port. Use an integer from 1 to 65535. Process values take precedence, and invalid values stop startup. It returns HTTP 200 with a JSON status of ok when the process can serve requests. It does not check database, worker, or provider readiness. Build and start the API from the repository root.
 
 ```powershell
 pnpm.cmd --filter '@flowengine/api' run build
