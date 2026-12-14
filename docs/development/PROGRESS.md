@@ -82,6 +82,12 @@ Added FastAPI 0.162.7 and Uvicorn 0.56.0 with an HTTP liveness route. Verified l
 
 ## Setup Task 07 · Shared TypeScript settings
 
-**Status** · Ready for review
+**Status** · Committed in 04150a9
 
 The API and web apps extend the shared strictness, module interop, and library checking defaults in packages/typescript-config. Framework-specific compiler options stay with each app. The frozen install, both typechecks, and the workspace build passed on Windows.
+
+## Setup Task 08 · ESLint workspace
+
+**Status** · Ready for review
+
+Added pnpm run lint for the web and API TypeScript sources. ESLint 10 flat config uses the recommended JavaScript and TypeScript rules and skips generated files. The frozen install and lint passed on Windows. An inline explicit-any fixture failed with the expected rule.
