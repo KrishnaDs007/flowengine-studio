@@ -1,0 +1,73 @@
+{
+  "name": "Indus",
+  "version": "1.0",
+  "defaultTheme": "dark",
+  "themeOptions": [
+    "light",
+    "dark",
+    "system"
+  ],
+  "typography": {
+    "headings": "Space Grotesk",
+    "ui": "Geist",
+    "technical": "IBM Plex Mono"
+  },
+  "spacing": {
+    "unit": "4px"
+  },
+  "radii": {
+    "small": "6px",
+    "medium": "8px",
+    "large": "12px"
+  },
+  "brand": {
+    "indus-indigo": "#202438",
+    "heritage-brass": "#D9BE82",
+    "lapis": "#2C3047",
+    "natural-cotton": "#EFE9DC",
+    "mineral-jade": "#8EBCA9",
+    "antique-gold": "#806023"
+  },
+  "themes": {
+    "dark": {
+      "color": {
+        "canvas": "#181B2C",
+        "background": "#202438",
+        "surface": "#2C3047",
+        "elevated": "#373B52",
+        "primary": "#D9BE82",
+        "primary-hover": "#EBD3A0",
+        "primary-foreground": "#202438",
+        "text": "#EFE9DC",
+        "text-muted": "#B1B5C5",
+        "border": "#45495E",
+        "surface-selected": "#3D3A3B",
+        "success": "#8EBCA9",
+        "warning": "#E8BB6D",
+        "error": "#F4A0AB",
+        "information": "#91BEDD",
+        "ai": "#C6B2E8"
+      }
+    },
+    "light": {
+      "color": {
+        "canvas": "#EAE6DC",
+        "background": "#F3F0E7",
+        "surface": "#FCFAF4",
+        "elevated": "#FFFFFF",
+        "primary": "#806023",
+        "primary-hover": "#6B4E19",
+        "primary-foreground": "#FFFFFF",
+        "text": "#202438",
+        "text-muted": "#626477",
+        "border": "#D5CDBB",
+        "surface-selected": "#F0E4C6",
+        "success": "#326653",
+        "warning": "#805A16",
+        "error": "#A52D40",
+        "information": "#285E85",
+        "ai": "#67508E"
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+# Project progress
+
+## Phase 0 · 2026-12-08
+
+The audit found `main` at `b52bed7`, the only commit, aligned with the local `origin/main` tracking ref. Git tracked README.md and .gitignore. The working tree already contained modified README.md and untracked AGENTS.md, Indus design system and tokens, Figma references and Indus ADR. No app source, manifests, lockfile, migrations, containers or CI were present.
+
+Phase 0 adds the MVP scope, architecture, threat model, execution and API contracts, roadmap and proposed ADRs. Canva content was readable for 16 pages. Figma MCP page metadata hit the Starter rate limit and the public fetch did not expose the file. The design inventory preserves prior node IDs and flags unverified coverage. Existing gitignore handles local dotenv files and excludes the example from the ignore rule.
+
+The architecture and version choices are proposals for user review. Documentation review is complete. Local stack and package compatibility remain to be exercised in Phase 1. See [open decisions](BACKLOG.md).
+
+## Setup Task 01 · pnpm workspace and Turborepo
+
+**Status** · Merged in a7798d2
+
+The private root manifest pins pnpm 11.25.0 and Turbo 2.11.14. Use Node 24.22.3 from .node-version for the recommended toolchain. The manifest also supports Node 26.14.0 and later 26.x releases. Workspace discovery covers apps/* and packages/*. Build tasks run after their workspace dependency builds.
+
+Verified on Windows with pnpm.cmd install --offline --frozen-lockfile, pnpm.cmd list -r --depth -1, pnpm.cmd exec turbo ls, and pnpm.cmd run build. An isolated copy with a temporary workspace package verified discovery via Turbo's JSON dry run and executed one build successfully. The actual workspace has no application packages yet. Linux execution remains for a later CI task.
+
+Proposed commit: chore: initialize pnpm workspace and turborepo
+
+Task 02 establishes EditorConfig and essential repository ignore and formatting conventions. The broader setup adds a separately managed Python service via uv in later tasks. NestJS and the TypeScript worker retain core business and execution responsibilities.
+
+## Setup Task 02 · Repository development standards
+
+**Status** · Merged in 4b275fc
+
+Added EditorConfig for UTF-8, LF, and two-space indentation with four spaces for Python. Markdown retains trailing spaces for hard line breaks. Extended Git ignores for local editor files, Python virtual environments, bytecode and tool caches.
+
+Dependencies introduced: none. Verification uses `git check-ignore --no-index`, `git diff --check`, and the workspace build smoke check. EditorConfig settings take effect in editors that support them.
+
+Proposed commit: chore: configure repository development standards
+
+Task 03 initializes the Python workspace with uv separately from FastAPI.
+
+## Setup Task 03 · Python workspace with uv
+
+**Status** · Merged in 17eef7e
+
+The independent project in `apps/ai-service` pins CPython 3.12.14 and uv 0.9.26. It has no Python package dependencies or service code.
+
+Verified `uv lock`, `uv sync --locked` and `uv run --locked python --version` via an equivalent Python version assertion on Windows using the bundled CPython interpreter and a temporary uv install. The project virtual environment is ignored by Git.
+
+Proposed commit: chore: initialize python workspace with uv
+
+Task 04 initializes the minimal Next.js web application.
+
+## Setup Task 04 · Next.js web application
+
+**Status** · Merged
+
+`@flowengine/web` contains one static App Router page and strict TypeScript. Next.js 16.5.1, React and React DOM 19.3.1, TypeScript 5.9.3, and matching type packages are pinned in the workspace lockfile.
+
+Verified a frozen install, `pnpm --filter @flowengine/web run typecheck`, `pnpm run build`, and development startup on Windows. The browser rendered the product title and tagline.
+
+Proposed commit: feat: initialize nextjs web application
+
+Task 05 initializes the NestJS API separately.
+
+## Repository documentation and guidelines
+
+**Status** · Ready for review
+
+Simplified the public README, documented branch and review rules, and organized the project docs around an index. Added the stack and component inventory, planned middleware responsibilities, and ADR index. Personal notes and drafts belong under the existing Git-ignored docs/local/ directory.
+
+Proposed commit: docs: organized project guidelines and documentation
+
+## Setup Task 05 · NestJS API starter
+
+**Status** · Ready for review
+
+Added the NestJS 11.1.27 workspace package and a local GET /health endpoint for process liveness. Frozen install, API typecheck, workspace build, and the compiled server health check passed on Windows.
+
+Proposed commit: feat: added the NestJS API starter
+
+Task 06 adds the minimal FastAPI service separately.
