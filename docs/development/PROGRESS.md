@@ -76,6 +76,12 @@ Task 06 adds the minimal FastAPI service separately.
 
 ## Setup Task 06 · FastAPI starter
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 763a94d
 
 Added FastAPI 0.162.7 and Uvicorn 0.56.0 with an HTTP liveness route. Verified locked sync and a live HTTP 200 response on Windows. Separately consolidated shared product documentation and archived detailed planning notes locally.
+
+## Setup Task 07 · Shared TypeScript settings
+
+**Status** · Ready for review
+
+The API and web apps extend the shared strictness, module interop, and library checking defaults in packages/typescript-config. Framework-specific compiler options stay with each app. The frozen install, both typechecks, and the workspace build passed on Windows.
