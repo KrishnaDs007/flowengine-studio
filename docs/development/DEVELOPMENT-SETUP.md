@@ -1,0 +1,33 @@
+# Development setup and proposed versions
+
+Phase 0 contains no installed project dependencies. Freeze exact patched versions and image tags during the Phase 1 dependency plan. Recommendations are stable release lines, not resolved lockfile pins.
+
+| Phase | Recommended baseline |
+| --- | --- |
+| 1 | Node.js 24 LTS, at least 24.11; pnpm 10; Turborepo 2; strict TypeScript 5.9 for initial tooling; ESLint 9; Prettier 3; Vitest 4; Docker Compose v2; PostgreSQL 17; Redis 8 |
+| 2–4 | NestJS 11 with Express 5 on the initial TypeScript 5.9 baseline, Prisma 7 with matching adapter/client and PostgreSQL driver, BullMQ 5, Supertest 7, Pino 10 and compatible OpenTelemetry packages |
+| 6–9 | Next.js 16 active LTS and React/React DOM 19.2 with matching types, Tailwind CSS 4, shadcn/ui with current Radix components, React Flow 12, Zustand 5, TanStack Query 5, React Hook Form 7, Zod 4, Lucide React and Playwright 1.x. Add React Testing Library and Storybook when used. |
+
+Node 24 satisfies Next.js 16 and Prisma 7 requirements. Prisma 7 uses a driver adapter and ESM integration. Prove the NodeNext output, Nest bootstrap and Prisma generation in a thin Phase 2 smoke check. NestJS 12 upgrades core tooling to ESM and schematics to TypeScript 6. Re-evaluate it before Phase 2 as a coordinated upgrade. Validate React peer ranges, Tailwind browser baselines, OpenAPI generation and Redis recovery when their packages enter the workspace.
+
+References: [Node releases](https://nodejs.org/en/about/previous-releases), [pnpm installation](https://pnpm.io/installation), [Turbo support](https://turborepo.dev/docs/support-policy), [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Next.js LTS policy](https://nextjs.org/support-policy), [Nest migration](https://docs.nestjs.com/migration-guide), [Prisma 7](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7), [PostgreSQL support](https://www.postgresql.org/support/versioning/), [BullMQ connections](https://docs.bullmq.io/guide/connections), [Redis licensing](https://redis.io/legal/licenses/), [Vitest guide](https://vitest.dev/guide/).
+
+## Planned PowerShell smoke checks
+
+Run after Phase 1 provides the manifest, root scripts and Compose file.
+
+```powershell
+node --version
+pnpm --version
+docker compose version
+Copy-Item .env.example .env
+docker compose up -d --wait
+docker compose ps
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Use a Docker-compatible local engine, and fill local URLs according to the Compose configuration. Production credentials and paid services are unnecessary for Phase 1.

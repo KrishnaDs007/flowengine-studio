@@ -1,0 +1,19 @@
+# Database design
+
+PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Prisma models and migrations are planned for Phases 2–4. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
+
+| Records | Integrity and access |
+| --- | --- |
+| users, identities, sessions | Unique issuer and subject for identity. Unique hashed session token and expiry index. |
+| organizations, workspaces, memberships | Workspace belongs to one organization. Membership and grants are unique per actor and scope. |
+| workflows, workflow_drafts | One mutable draft per workflow. Revision increments on every write. Archive rather than remove referenced workflows. |
+| workflow_versions, graph_snapshots | Immutable complete graph and node contract versions. Unique workflow and version number. Manual draft runs use private immutable snapshots with draft revision provenance. |
+| trigger_bindings, trigger_receipts | Bind published versions at admission. Unique trigger and delivery ID or scheduled occurrence. |
+| runs, run_steps, step_attempts | Persist graph snapshot, actor, source and status. Unique step by run and node. Separate attempts with lease expiry and fencing generation. |
+| run_events, outbox | Unique per-run sequence. Outbox rows have availability, lease, dispatch generation and retry metadata. |
+| credentials, credential_versions | Workspace scope, encrypted payload and wrapped key metadata. Keep secret values out of graphs. |
+| audits, usage counters | Tenant-scoped append-only audit metadata and atomic quota counters. |
+
+Workspace rows carry organization and workspace identifiers. Use composite foreign keys for cross-record tenant integrity and scoped predicates on every read and write. Index runs by scope, time and ID for cursor paging, and index ready work by status and availability. Use independent retention policies for payloads, logs, metadata and audit. Verify deletion and backup restoration before production.
+
+Publish under a workflow lock with expected draft revision. Admission atomically records source dedupe, graph snapshot reference, initial steps, events and dispatch intents. A step transition atomically commits outcome, newly eligible steps, events and dispatch intents. Make network calls outside database transactions. Use bounded batches and row locking with SKIP LOCKED for relay claims. Use compare-and-set fences for worker writes.
