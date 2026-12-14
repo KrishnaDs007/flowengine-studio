@@ -94,6 +94,12 @@ Added pnpm run lint for the web and API TypeScript sources. ESLint 10 flat confi
 
 ## Setup Task 09 · Shared formatting
 
-**Status** · Ready for review
+**Status** · Committed in c566221
 
 Pinned Prettier 3.10.1. Run pnpm run format:check to check web, API, and shared package source and config. Run pnpm run format to apply the formatting. Git attributes keep those file types on LF across platforms. Frozen install, formatting, and lint checks passed on Windows.
+
+## Setup Task 10 · Python quality checks
+
+**Status** · Ready for review
+
+From apps/ai-service, run `uv run --locked ruff check` to lint and `uv run --locked ruff format --check` to check formatting. Ruff 0.17.7 is pinned in the development dependency group. Locked sync, both checks, an unused-import example, and the production sync dry run passed on Windows.
