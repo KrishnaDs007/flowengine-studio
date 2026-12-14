@@ -88,6 +88,12 @@ The API and web apps extend the shared strictness, module interop, and library c
 
 ## Setup Task 08 · ESLint workspace
 
-**Status** · Ready for review
+**Status** · Committed in 8bc6668
 
 Added pnpm run lint for the web and API TypeScript sources. ESLint 10 flat config uses the recommended JavaScript and TypeScript rules and skips generated files. The frozen install and lint passed on Windows. An inline explicit-any fixture failed with the expected rule.
+
+## Setup Task 09 · Shared formatting
+
+**Status** · Ready for review
+
+Pinned Prettier 3.10.1. Run pnpm run format:check to check web, API, and shared package source and config. Run pnpm run format to apply the formatting. Git attributes keep those file types on LF across platforms. Frozen install, formatting, and lint checks passed on Windows.
