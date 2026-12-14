@@ -6,7 +6,7 @@ The audit found `main` at `b52bed7`, the only commit, aligned with the local `or
 
 Phase 0 adds the MVP scope, architecture, threat model, execution and API contracts, roadmap and proposed ADRs. Canva content was readable for 16 pages. Figma MCP page metadata hit the Starter rate limit and the public fetch did not expose the file. The design inventory preserves prior node IDs and flags unverified coverage. Existing gitignore handles local dotenv files and excludes the example from the ignore rule.
 
-The architecture and version choices are proposals for user review. Documentation review is complete. Local stack and package compatibility remain to be exercised in Phase 1. See [open decisions](BACKLOG.md).
+The architecture and version choices are proposals for user review. Documentation review is complete. Local stack and package compatibility remain to be exercised in Phase 1. See [roadmap](ROADMAP.md).
 
 ## Setup Task 01 · pnpm workspace and Turborepo
 
@@ -66,10 +66,16 @@ Proposed commit: docs: organized project guidelines and documentation
 
 ## Setup Task 05 · NestJS API starter
 
-**Status** · Ready for review
+**Status** · Merged in b754c14
 
 Added the NestJS 11.1.27 workspace package and a local GET /health endpoint for process liveness. Frozen install, API typecheck, workspace build, and the compiled server health check passed on Windows.
 
 Proposed commit: feat: added the NestJS API starter
 
 Task 06 adds the minimal FastAPI service separately.
+
+## Setup Task 06 · FastAPI starter
+
+**Status** · Ready for review
+
+Added FastAPI 0.162.7 and Uvicorn 0.56.0 with an HTTP liveness route. Verified locked sync and a live HTTP 200 response on Windows. Separately consolidated shared product documentation and archived detailed planning notes locally.

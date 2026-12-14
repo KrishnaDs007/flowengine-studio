@@ -12,7 +12,7 @@
 - Run the checks relevant to the change and report actual results and any checks that could not run.
 - Review the diff for scope, secrets, generated files, and accidental edits. Update affected shared docs and use an ADR for durable architecture decisions. Mark planned or proposed work explicitly.
 - Give the user a point-by-point summary of completed work, checks, and files to review. Suggest a one-line past-tense Conventional Commit subject.
-- Wait for the user's explicit approval before staging files for an agent-made commit or creating that commit. Scope the commit to the approved changes. Commit approval does not authorize pushing, opening a PR, merging, or rewriting history.
+- Wait for the user's explicit approval before staging files for an agent-made commit or creating that commit. When starting the next phase, commit the previous reviewed batch first if the user explicitly asks. Use their supplied message or the suggested one-line subject. Scope the commit to the approved changes. Commit approval does not authorize pushing, opening a PR, merging, or rewriting history.
 - Propose a short past-tense PR title. After five commits, draft simple past-tense bullets describing the changes and checks across the branch. See [PR guidance](CONTRIBUTING.md).
 
 ## Project constraints

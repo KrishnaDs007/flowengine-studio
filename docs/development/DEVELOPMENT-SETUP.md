@@ -31,3 +31,15 @@ pnpm build
 ```
 
 Use a Docker-compatible local engine, and fill local URLs according to the Compose configuration. Production credentials and paid services are unnecessary for Phase 1.
+
+## FastAPI service
+
+With the pinned Python and uv versions available, run from the repository root:
+
+```powershell
+Push-Location apps/ai-service
+uv sync --locked
+uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSON status of ok confirms process liveness. Stop the server with Ctrl+C and run Pop-Location when finished.
