@@ -1,15 +1,13 @@
 {
+  "extends": "@flowengine/typescript-config/base.json",
   "compilerOptions": {
     "target": "ES2022",
     "module": "NodeNext",
     "rootDir": "src",
     "outDir": "dist",
-    "strict": true,
     "noEmitOnError": true,
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true
+    "emitDecoratorMetadata": true
   },
   "include": ["src/**/*.ts"]
 }

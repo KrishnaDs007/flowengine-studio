@@ -9,4 +9,4 @@
 | Run history and detail | Filters, version, timeline, attempt logs and reconnect status | Proposed |
 | Credentials and workspace settings | Write-only input, rotation status, roles and audit | Proposed |
 
-Use the Figma application page (`8:3`) for structure once verified. Screen coverage and mobile editor layouts remain pending.
+Use the Figma application page (`8:3`) for structure once verified. Canva pages 17–20 show desktop concepts. Pages 21–24 cover mobile workflow and run views, node-list editing, and tablet editor and run monitoring. On narrow screens provide a node list and inspector alongside or in place of canvas controls, with a way to connect nodes without dragging.

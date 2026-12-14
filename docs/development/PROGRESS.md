@@ -6,7 +6,7 @@ The audit found `main` at `b52bed7`, the only commit, aligned with the local `or
 
 Phase 0 adds the MVP scope, architecture, threat model, execution and API contracts, roadmap and proposed ADRs. Canva content was readable for 16 pages. Figma MCP page metadata hit the Starter rate limit and the public fetch did not expose the file. The design inventory preserves prior node IDs and flags unverified coverage. Existing gitignore handles local dotenv files and excludes the example from the ignore rule.
 
-The architecture and version choices are proposals for user review. Documentation review is complete. Local stack and package compatibility remain to be exercised in Phase 1. See [open decisions](BACKLOG.md).
+The architecture and version choices are proposals for user review. Documentation review is complete. Local stack and package compatibility remain to be exercised in Phase 1. See [roadmap](ROADMAP.md).
 
 ## Setup Task 01 · pnpm workspace and Turborepo
 
@@ -66,10 +66,34 @@ Proposed commit: docs: organized project guidelines and documentation
 
 ## Setup Task 05 · NestJS API starter
 
-**Status** · Ready for review
+**Status** · Merged in b754c14
 
 Added the NestJS 11.1.27 workspace package and a local GET /health endpoint for process liveness. Frozen install, API typecheck, workspace build, and the compiled server health check passed on Windows.
 
 Proposed commit: feat: added the NestJS API starter
 
 Task 06 adds the minimal FastAPI service separately.
+
+## Setup Task 06 · FastAPI starter
+
+**Status** · Committed and pushed in 763a94d
+
+Added FastAPI 0.162.7 and Uvicorn 0.56.0 with an HTTP liveness route. Verified locked sync and a live HTTP 200 response on Windows. Separately consolidated shared product documentation and archived detailed planning notes locally.
+
+## Setup Task 07 · Shared TypeScript settings
+
+**Status** · Committed in 04150a9
+
+The API and web apps extend the shared strictness, module interop, and library checking defaults in packages/typescript-config. Framework-specific compiler options stay with each app. The frozen install, both typechecks, and the workspace build passed on Windows.
+
+## Setup Task 08 · ESLint workspace
+
+**Status** · Committed in 8bc6668
+
+Added pnpm run lint for the web and API TypeScript sources. ESLint 10 flat config uses the recommended JavaScript and TypeScript rules and skips generated files. The frozen install and lint passed on Windows. An inline explicit-any fixture failed with the expected rule.
+
+## Setup Task 09 · Shared formatting
+
+**Status** · Ready for review
+
+Pinned Prettier 3.10.1. Run pnpm run format:check to check web, API, and shared package source and config. Run pnpm run format to apply the formatting. Git attributes keep those file types on LF across platforms. Frozen install, formatting, and lint checks passed on Windows.

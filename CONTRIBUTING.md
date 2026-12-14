@@ -6,7 +6,7 @@ Start from reviewed `main` or the verified prerequisite branch. Use a short bran
 
 Use one Conventional Commit subject in the past tense, such as `feat: added the home page` or `docs: organized project documentation`. Keep the subject focused on the completed change and omit the commit body.
 
-The agent presents a point-by-point review summary and suggests a commit. Review the code and summary first. The agent may stage and commit the approved files once you explicitly confirm. Pushing, opening a PR, merging, and rewriting history require separate authorization.
+The agent presents a point-by-point review summary and suggests a commit. Review the code and summary first. The agent may stage and commit the approved files once you explicitly confirm. If you request that commit when starting the next phase, the agent commits the reviewed batch before editing the next phase, using your message or the suggested subject. Pushing, opening a PR, merging, and rewriting history require separate authorization.
 
 ## Pull requests
 
