@@ -1,0 +1,14 @@
+{
+  "name": "@flowengine/worker",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@flowengine/typescript-config": "workspace:*",
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

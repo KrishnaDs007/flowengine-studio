@@ -1,0 +1,12 @@
+{
+  "name": "@flowengine/database",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:check": "prisma db execute --file prisma/check.sql",
+    "db:validate": "prisma validate"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1"
+  }
+}
