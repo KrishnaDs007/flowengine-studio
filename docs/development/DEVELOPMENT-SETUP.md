@@ -12,25 +12,19 @@ Node 24 satisfies Next.js 16 and Prisma 7 requirements. Prisma 7 uses a driver a
 
 References: [Node releases](https://nodejs.org/en/about/previous-releases), [pnpm installation](https://pnpm.io/installation), [Turbo support](https://turborepo.dev/docs/support-policy), [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Next.js LTS policy](https://nextjs.org/support-policy), [Nest migration](https://docs.nestjs.com/migration-guide), [Prisma 7](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7), [PostgreSQL support](https://www.postgresql.org/support/versioning/), [BullMQ connections](https://docs.bullmq.io/guide/connections), [Redis licensing](https://redis.io/legal/licenses/), [Vitest guide](https://vitest.dev/guide/).
 
-## Planned PowerShell smoke checks
+## Local PostgreSQL
 
-Run after Phase 1 provides the manifest, root scripts and Compose file.
+From the repository root, copy .env.example to .env if you do not already have one. Set POSTGRES_PASSWORD to a local development password. PostgreSQL listens on 127.0.0.1:5432 by default. Set POSTGRES_PORT in .env if that port is in use.
 
 ```powershell
-node --version
-pnpm --version
-docker compose version
-Copy-Item .env.example .env
-docker compose up -d --wait
-docker compose ps
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Set POSTGRES_PASSWORD in .env before starting Compose.
+docker compose up -d --wait postgres
+docker compose exec postgres psql -U flowengine -d flowengine -c 'SELECT 1;'
+docker compose stop postgres
 ```
 
-Use a Docker-compatible local engine, and fill local URLs according to the Compose configuration. Production credentials and paid services are unnecessary for Phase 1.
+The postgres-data volume persists across restarts. The image uses POSTGRES_PASSWORD when it first initializes an empty volume. To change the password on an existing database, update the role in PostgreSQL and then update .env.
 
 ## JavaScript workspace
 
