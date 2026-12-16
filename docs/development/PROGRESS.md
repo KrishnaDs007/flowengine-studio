@@ -118,6 +118,30 @@ Added root development and verification commands for the JavaScript workspace. F
 
 ## Setup Task 13 · Local PostgreSQL
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 8be5d23
 
 Added PostgreSQL 17.12 to Compose with a loopback port, required local password, readiness check, and persistent volume. Parsed and checked the Compose configuration. The runtime smoke test is pending because Docker is unavailable on the Windows host and in the existing WSL distribution.
+
+## Setup Task 14 · Local Redis
+
+**Status** · Ready for review
+
+Added Redis 8.12.2 to Compose with a loopback port, a PING check, a persistent append-only volume, and noeviction. Parsed and checked the Compose configuration. Runtime verification is pending because Docker is unavailable on Windows and in the existing WSL distribution.
+
+## Workspace build and dev fix
+
+**Status** · Ready for review
+
+Pinned pnpm's store to the ignored workspace directory and rebuilt generated dependency links. The workspace build and checks passed, and the combined development command served the web page and API health endpoint with HTTP 200.
+
+## Setup Task 15 · Prisma database workspace
+
+**Status** · Ready for review
+
+Added Prisma 7.10.1 schema validation and a read-only PostgreSQL query for connectivity. Schema validation passed on the pinned Node 24 release. The connectivity command reported the expected error against a closed local port. A successful query against PostgreSQL remains pending because no local database server is available.
+
+## Setup Task 16 · Execution worker
+
+**Status** · Verified on Windows
+
+Added a standalone TypeScript worker with an idle heartbeat and SIGINT and SIGTERM shutdown handling. Frozen install, workspace checks, the production build, and startup and shutdown-handler smoke checks passed. Queue consumption is planned for the BullMQ task.

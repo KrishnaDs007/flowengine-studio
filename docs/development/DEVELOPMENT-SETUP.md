@@ -26,11 +26,39 @@ docker compose stop postgres
 
 The postgres-data volume persists across restarts. The image uses POSTGRES_PASSWORD when it first initializes an empty volume. To change the password on an existing database, update the role in PostgreSQL and then update .env.
 
+## Local Redis
+
+Use the same root .env as PostgreSQL. Redis listens on 127.0.0.1:6379 by default. Set REDIS_PORT in .env to use a different host port.
+
+```powershell
+docker compose up -d --wait redis
+docker compose exec redis redis-cli ping
+docker compose stop redis
+```
+
+Expect PONG from redis-cli. The redis-data volume stores the append-only file across restarts. The noeviction policy keeps Redis from evicting queue data under memory pressure. This service is configured for local development.
+
+## Prisma database workspace
+
+Use the Node 24 release pinned in .node-version for Prisma. Run pnpm --filter @flowengine/database run db:validate to validate the PostgreSQL schema. To check connectivity, start the PostgreSQL service and set DATABASE_URL in the root .env. Use the local port and a URL-encoded password in postgresql://flowengine:<password>@127.0.0.1:5432/flowengine.
+
+Run pnpm --filter @flowengine/database run db:check to execute SELECT 1. This is a read-only connectivity check.
+
 ## JavaScript workspace
 
 From the repository root, run pnpm dev to start the Next.js web app on port 3000 and the NestJS API on port 4000 by default. Turbo watches the workspace and builds the API before starting it. The API respects API_PORT from the process environment or optional root .env file. Use Ctrl+C to stop the development tasks.
 
-Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm build separately for production builds.
+Run pnpm install --frozen-lockfile before starting on a fresh checkout. The workspace stores pnpm packages under the ignored .pnpm-store directory so different shells use the same store. Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm build separately for production builds.
+
+The root scripts also accept npm run build and npm run dev after a pnpm install. Use the pinned Node version and run these commands from the repository root.
+
+```powershell
+pnpm install --frozen-lockfile
+npm run build
+npm run dev
+```
+
+The npm commands launch the scripts. pnpm installs and links the workspace packages. The root manifest also installs pnpm 11.25.0 locally so Turbo can start workspace tasks from npm scripts.
 
 ## FastAPI service
 
@@ -43,3 +71,14 @@ uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
 From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSON status of ok confirms process liveness. Stop the server with Ctrl+C and run Pop-Location when finished.
+
+## Execution worker
+
+Build and start the standalone worker from the repository root.
+
+```powershell
+pnpm --filter '@flowengine/worker' run build
+pnpm --filter '@flowengine/worker' run start
+```
+
+The worker logs startup and stays idle until BullMQ is connected in a later task. Stop it with Ctrl+C.
