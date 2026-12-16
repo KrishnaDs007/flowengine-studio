@@ -106,6 +106,12 @@ From apps/ai-service, run `uv run --locked ruff check` to lint and `uv run --loc
 
 ## Setup Task 11 · API environment validation
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 6f3993e
 
 The API validates API_PORT before startup and reads the optional repository .env through Node. The default remains port 4000 on loopback. Frozen install, formatting, lint, typecheck, build, and startup checks passed on Windows. Seven malformed or out-of-range values were rejected.
+
+## Setup Task 12 · Workspace commands
+
+**Status** · Ready for review
+
+Added root development and verification commands for the JavaScript workspace. Frozen install and pnpm check passed on Windows. A live development run returned HTTP 200 from both the web homepage and the API liveness endpoint on an explicit API port override.

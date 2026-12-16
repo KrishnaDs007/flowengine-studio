@@ -7,9 +7,12 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck",
+    "dev": "turbo watch dev",
     "format": "prettier --write \"{apps,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
     "format:check": "prettier --check \"{apps,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
-    "lint": "eslint apps/api apps/web --max-warnings 0"
+    "lint": "eslint apps/api apps/web --max-warnings 0",
+    "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

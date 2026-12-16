@@ -3,6 +3,11 @@
   "tasks": {
     "build": {
       "outputs": ["dist/**"]
+    },
+    "dev": {
+      "dependsOn": ["build"],
+      "interruptible": true,
+      "passThroughEnv": ["API_PORT"]
     }
   }
 }

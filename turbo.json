@@ -3,6 +3,13 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "cache": false
     }
   }
 }

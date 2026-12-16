@@ -32,6 +32,12 @@ pnpm build
 
 Use a Docker-compatible local engine, and fill local URLs according to the Compose configuration. Production credentials and paid services are unnecessary for Phase 1.
 
+## JavaScript workspace
+
+From the repository root, run pnpm dev to start the Next.js web app on port 3000 and the NestJS API on port 4000 by default. Turbo watches the workspace and builds the API before starting it. The API respects API_PORT from the process environment or optional root .env file. Use Ctrl+C to stop the development tasks.
+
+Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm build separately for production builds.
+
 ## FastAPI service
 
 With the pinned Python and uv versions available, run from the repository root:
