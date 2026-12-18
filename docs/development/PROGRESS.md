@@ -154,6 +154,12 @@ Added BullMQ 5.81.6 and a smoke producer that waits for the execution worker to 
 
 ## Setup Task 18 · TypeScript unit tests
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 8dc7eef
 
 Added a root Vitest command and seven unit tests for the worker Redis configuration. The tests cover loopback defaults, TLS, IPv6, credentials, database selection, and errors that omit the input URL. The tests run without Redis.
+
+## Setup Task 19 · Python tests
+
+**Status** · Ready for review
+
+Added pytest and HTTPX2 as development dependencies. Two FastAPI liveness tests passed on Python 3.12.14. Ruff lint and formatting passed, and a production sync dry run confirmed the test dependencies were excluded.

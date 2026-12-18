@@ -72,6 +72,8 @@ uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000
 
 From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSON status of ok confirms process liveness. Stop the server with Ctrl+C and run Pop-Location when finished.
 
+Run the FastAPI tests from apps/ai-service with `uv run --locked python -m pytest`. The tests use an in-process client.
+
 ## Execution worker
 
 Start local Redis, then build and start the standalone worker from the repository root. The worker reads REDIS_URL from the environment or the optional root .env and defaults to redis://127.0.0.1:6379. Match the URL port to REDIS_PORT if you change the published Redis port.
