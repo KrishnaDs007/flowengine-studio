@@ -190,6 +190,12 @@ Added the Ubuntu workflow for the FastAPI service. It uses the pinned Python and
 
 ## Setup Task 24 · Infrastructure integration checks
 
+**Status** · Committed and pushed in 02273b9
+
+Added a GitHub Actions job that starts PostgreSQL and Redis with Compose, checks Prisma connectivity, runs a BullMQ smoke job against the worker, and removes the CI containers and volumes. Actionlint and the embedded Bash syntax check passed. The [hosted Ubuntu run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/50249163535) passed the PostgreSQL and Redis checks.
+
+## Setup Task 25 · Local development guide
+
 **Status** · Ready for review
 
-Added a GitHub Actions job that starts PostgreSQL and Redis with Compose, checks Prisma connectivity, runs a BullMQ smoke job against the worker, and removes the CI containers and volumes. Actionlint and the embedded Bash syntax check passed. Live execution is pending because Docker is unavailable locally.
+Replaced planning-era installation recommendations with the pinned tool versions and current commands for the web app, API, FastAPI, PostgreSQL, Redis, and the execution worker. Collected the local checks and linked their GitHub Actions workflows.
