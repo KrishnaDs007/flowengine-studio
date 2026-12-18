@@ -60,6 +60,8 @@ npm run dev
 
 The npm commands launch the scripts. pnpm installs and links the workspace packages. The root manifest also installs pnpm 11.25.0 locally so Turbo can start workspace tasks from npm scripts.
 
+The [JavaScript checks workflow](../../.github/workflows/javascript.yml) runs the frozen install, formatting, lint, type checks, unit tests, NestJS integration tests, and Playwright smoke tests on Ubuntu for pull requests and pushes to main.
+
 ## Playwright smoke tests
 
 Install Chromium's headless shell, then run the tests from the repository root.

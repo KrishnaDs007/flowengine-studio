@@ -172,6 +172,12 @@ Added Supertest coverage for the compiled NestJS module. Both health endpoint in
 
 ## Setup Task 21 · Playwright smoke tests
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 917e296
 
 Added pnpm run test:e2e with Playwright 1.66.0. The command builds and starts the web and API services on loopback. Chromium rendered the homepage and the API returned HTTP 200 with its liveness response. Both smoke tests, all seven TypeScript unit tests, and workspace checks passed on Windows.
+
+## Setup Task 22 · JavaScript checks in GitHub Actions
+
+**Status** · Ready for review
+
+Added the Ubuntu workflow for pull requests and pushes to main. It installs the pinned Node and pnpm releases, runs workspace checks, unit and API integration tests, and builds the workspace for the Chromium smoke tests. Actionlint passed and the project commands passed on Windows. A hosted Linux run is pending.
