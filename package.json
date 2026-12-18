@@ -13,10 +13,12 @@
     "format:check": "prettier --check \"{apps/api,apps/web,apps/worker,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
     "lint": "eslint apps/api apps/web apps/worker --max-warnings 0",
     "test": "vitest run",
+    "test:e2e": "pnpm run build && playwright test",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
     "eslint": "10.17.0",
     "pnpm": "11.25.0",
     "prettier": "3.10.1",

@@ -166,6 +166,12 @@ Added pytest and HTTPX2 as development dependencies. Two FastAPI liveness tests 
 
 ## Setup Task 20 · API integration tests
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 68bd177
 
 Added Supertest coverage for the compiled NestJS module. Both health endpoint integration tests and all seven TypeScript unit tests passed. Scoped the Prettier glob to the JavaScript workspace after a Python cache directory caused a scan failure. The workspace checks passed after the change.
+
+## Setup Task 21 · Playwright smoke tests
+
+**Status** · Ready for review
+
+Added pnpm run test:e2e with Playwright 1.66.0. The command builds and starts the web and API services on loopback. Chromium rendered the homepage and the API returned HTTP 200 with its liveness response. Both smoke tests, all seven TypeScript unit tests, and workspace checks passed on Windows.

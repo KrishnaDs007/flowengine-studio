@@ -60,6 +60,17 @@ npm run dev
 
 The npm commands launch the scripts. pnpm installs and links the workspace packages. The root manifest also installs pnpm 11.25.0 locally so Turbo can start workspace tasks from npm scripts.
 
+## Playwright smoke tests
+
+Install Chromium's headless shell, then run the tests from the repository root.
+
+```powershell
+pnpm exec playwright install chromium --only-shell
+pnpm run test:e2e
+```
+
+The command builds the workspace and starts the test servers on loopback ports 4300 and 4400. Playwright checks the homepage in Chromium and requests the API health endpoint. It stops both servers when the run finishes.
+
 ## FastAPI service
 
 With the pinned Python and uv versions available, run from the repository root:
