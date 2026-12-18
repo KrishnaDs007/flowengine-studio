@@ -3,8 +3,12 @@
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/main.js",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "queue:smoke": "node --env-file-if-exists=../../.env dist/enqueue-smoke.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "bullmq": "5.81.6"
   },
   "devDependencies": {
     "@flowengine/typescript-config": "workspace:*",

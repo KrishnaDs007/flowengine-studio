@@ -145,3 +145,39 @@ Added Prisma 7.10.1 schema validation and a read-only PostgreSQL query for conne
 **Status** · Verified on Windows
 
 Added a standalone TypeScript worker with an idle heartbeat and SIGINT and SIGTERM shutdown handling. Frozen install, workspace checks, the production build, and startup and shutdown-handler smoke checks passed. Queue consumption is planned for the BullMQ task.
+
+## Setup Task 17 · BullMQ queue
+
+**Status** · Committed and pushed in 67cfd2d
+
+Added BullMQ 5.81.6 and a smoke producer that waits for the execution worker to finish a job. Frozen install, workspace checks, build, Redis URL validation, and the unavailable-server failure check passed on Windows. A successful job run against Redis remains pending.
+
+## Setup Task 18 · TypeScript unit tests
+
+**Status** · Committed and pushed in 8dc7eef
+
+Added a root Vitest command and seven unit tests for the worker Redis configuration. The tests cover loopback defaults, TLS, IPv6, credentials, database selection, and errors that omit the input URL. The tests run without Redis.
+
+## Setup Task 19 · Python tests
+
+**Status** · Committed and pushed in edf5faf
+
+Added pytest and HTTPX2 as development dependencies. Two FastAPI liveness tests passed on Python 3.12.14. Ruff lint and formatting passed, and a production sync dry run confirmed the test dependencies were excluded.
+
+## Setup Task 20 · API integration tests
+
+**Status** · Committed and pushed in 68bd177
+
+Added Supertest coverage for the compiled NestJS module. Both health endpoint integration tests and all seven TypeScript unit tests passed. Scoped the Prettier glob to the JavaScript workspace after a Python cache directory caused a scan failure. The workspace checks passed after the change.
+
+## Setup Task 21 · Playwright smoke tests
+
+**Status** · Committed and pushed in 917e296
+
+Added pnpm run test:e2e with Playwright 1.66.0. The command builds and starts the web and API services on loopback. Chromium rendered the homepage and the API returned HTTP 200 with its liveness response. Both smoke tests, all seven TypeScript unit tests, and workspace checks passed on Windows.
+
+## Setup Task 22 · JavaScript checks in GitHub Actions
+
+**Status** · Ready for review
+
+Added the Ubuntu workflow for pull requests and pushes to main. It installs the pinned Node and pnpm releases, runs workspace checks, unit and API integration tests, and builds the workspace for the Chromium smoke tests. Actionlint passed and the project commands passed on Windows. A hosted Linux run is pending.

@@ -5,6 +5,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "pnpm run start",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "test:integration": "pnpm run build && node --test test/health.integration.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@flowengine/typescript-config": "workspace:*",
     "@types/node": "24.10.1",
+    "supertest": "7.3.2",
     "typescript": "5.9.3"
   }
 }

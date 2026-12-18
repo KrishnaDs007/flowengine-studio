@@ -48,7 +48,7 @@ Run pnpm --filter @flowengine/database run db:check to execute SELECT 1. This is
 
 From the repository root, run pnpm dev to start the Next.js web app on port 3000 and the NestJS API on port 4000 by default. Turbo watches the workspace and builds the API before starting it. The API respects API_PORT from the process environment or optional root .env file. Use Ctrl+C to stop the development tasks.
 
-Run pnpm install --frozen-lockfile before starting on a fresh checkout. The workspace stores pnpm packages under the ignored .pnpm-store directory so different shells use the same store. Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm build separately for production builds.
+Run pnpm install --frozen-lockfile before starting on a fresh checkout. The workspace stores pnpm packages under the ignored .pnpm-store directory so different shells use the same store. Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm test for TypeScript unit tests and pnpm build for production builds. Run `pnpm --filter @flowengine/api run test:integration` to build the API and test HTTP routing through Supertest.
 
 The root scripts also accept npm run build and npm run dev after a pnpm install. Use the pinned Node version and run these commands from the repository root.
 
@@ -59,6 +59,19 @@ npm run dev
 ```
 
 The npm commands launch the scripts. pnpm installs and links the workspace packages. The root manifest also installs pnpm 11.25.0 locally so Turbo can start workspace tasks from npm scripts.
+
+The [JavaScript checks workflow](../../.github/workflows/javascript.yml) runs the frozen install, formatting, lint, type checks, unit tests, NestJS integration tests, and Playwright smoke tests on Ubuntu for pull requests and pushes to main.
+
+## Playwright smoke tests
+
+Install Chromium's headless shell, then run the tests from the repository root.
+
+```powershell
+pnpm exec playwright install chromium --only-shell
+pnpm run test:e2e
+```
+
+The command builds the workspace and starts the test servers on loopback ports 4300 and 4400. Playwright checks the homepage in Chromium and requests the API health endpoint. It stops both servers when the run finishes.
 
 ## FastAPI service
 
@@ -72,13 +85,21 @@ uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000
 
 From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSON status of ok confirms process liveness. Stop the server with Ctrl+C and run Pop-Location when finished.
 
+Run the FastAPI tests from apps/ai-service with `uv run --locked python -m pytest`. The tests use an in-process client.
+
 ## Execution worker
 
-Build and start the standalone worker from the repository root.
+Start local Redis, then build and start the standalone worker from the repository root. The worker reads REDIS_URL from the environment or the optional root .env and defaults to redis://127.0.0.1:6379. Match the URL port to REDIS_PORT if you change the published Redis port.
 
 ```powershell
 pnpm --filter '@flowengine/worker' run build
 pnpm --filter '@flowengine/worker' run start
 ```
 
-The worker logs startup and stays idle until BullMQ is connected in a later task. Stop it with Ctrl+C.
+Wait for the worker to report that it is ready. In a second terminal, run the smoke producer.
+
+```powershell
+pnpm --filter '@flowengine/worker' run queue:smoke
+```
+
+The command enqueues a smoke job and waits for the worker to complete it. Stop the worker with Ctrl+C.
