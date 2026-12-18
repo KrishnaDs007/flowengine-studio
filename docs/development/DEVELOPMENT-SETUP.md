@@ -1,105 +1,87 @@
-# Development setup and proposed versions
+# Local development setup
 
-Phase 0 contains no installed project dependencies. Freeze exact patched versions and image tags during the Phase 1 dependency plan. Recommendations are stable release lines, not resolved lockfile pins.
+## Prerequisites
 
-| Phase | Recommended baseline |
-| --- | --- |
-| 1 | Node.js 24 LTS, at least 24.11; pnpm 10; Turborepo 2; strict TypeScript 5.9 for initial tooling; ESLint 9; Prettier 3; Vitest 4; Docker Compose v2; PostgreSQL 17; Redis 8 |
-| 2–4 | NestJS 11 with Express 5 on the initial TypeScript 5.9 baseline, Prisma 7 with matching adapter/client and PostgreSQL driver, BullMQ 5, Supertest 7, Pino 10 and compatible OpenTelemetry packages |
-| 6–9 | Next.js 16 active LTS and React/React DOM 19.2 with matching types, Tailwind CSS 4, shadcn/ui with current Radix components, React Flow 12, Zustand 5, TanStack Query 5, React Hook Form 7, Zod 4, Lucide React and Playwright 1.x. Add React Testing Library and Storybook when used. |
+- Node.js **24.22.3** and pnpm **11.25.0** for the web app, NestJS API, and execution worker. The repository pins these in [.node-version](../../.node-version) and [package.json](../../package.json).
+- CPython **3.12.14** and uv **0.9.26** for [FastAPI](../../apps/ai-service/pyproject.toml).
+- A running Docker engine with the Compose plugin for PostgreSQL and Redis.
 
-Node 24 satisfies Next.js 16 and Prisma 7 requirements. Prisma 7 uses a driver adapter and ESM integration. Prove the NodeNext output, Nest bootstrap and Prisma generation in a thin Phase 2 smoke check. NestJS 12 upgrades core tooling to ESM and schematics to TypeScript 6. Re-evaluate it before Phase 2 as a coordinated upgrade. Validate React peer ranges, Tailwind browser baselines, OpenAPI generation and Redis recovery when their packages enter the workspace.
+Check your tools with `node --version`, `pnpm --version`, `uv --version`, and `docker compose version`. Run commands from the repository root unless a step changes directories.
 
-References: [Node releases](https://nodejs.org/en/about/previous-releases), [pnpm installation](https://pnpm.io/installation), [Turbo support](https://turborepo.dev/docs/support-policy), [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Next.js LTS policy](https://nextjs.org/support-policy), [Nest migration](https://docs.nestjs.com/migration-guide), [Prisma 7](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7), [PostgreSQL support](https://www.postgresql.org/support/versioning/), [BullMQ connections](https://docs.bullmq.io/guide/connections), [Redis licensing](https://redis.io/legal/licenses/), [Vitest guide](https://vitest.dev/guide/).
+## Install dependencies and start the web app and API
 
-## Local PostgreSQL
-
-From the repository root, copy .env.example to .env if you do not already have one. Set POSTGRES_PASSWORD to a local development password. PostgreSQL listens on 127.0.0.1:5432 by default. Set POSTGRES_PORT in .env if that port is in use.
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-# Set POSTGRES_PASSWORD in .env before starting Compose.
-docker compose up -d --wait postgres
-docker compose exec postgres psql -U flowengine -d flowengine -c 'SELECT 1;'
-docker compose stop postgres
-```
-
-The postgres-data volume persists across restarts. The image uses POSTGRES_PASSWORD when it first initializes an empty volume. To change the password on an existing database, update the role in PostgreSQL and then update .env.
-
-## Local Redis
-
-Use the same root .env as PostgreSQL. Redis listens on 127.0.0.1:6379 by default. Set REDIS_PORT in .env to use a different host port.
-
-```powershell
-docker compose up -d --wait redis
-docker compose exec redis redis-cli ping
-docker compose stop redis
-```
-
-Expect PONG from redis-cli. The redis-data volume stores the append-only file across restarts. The noeviction policy keeps Redis from evicting queue data under memory pressure. This service is configured for local development.
-
-## Prisma database workspace
-
-Use the Node 24 release pinned in .node-version for Prisma. Run pnpm --filter @flowengine/database run db:validate to validate the PostgreSQL schema. To check connectivity, start the PostgreSQL service and set DATABASE_URL in the root .env. Use the local port and a URL-encoded password in postgresql://flowengine:<password>@127.0.0.1:5432/flowengine.
-
-Run pnpm --filter @flowengine/database run db:check to execute SELECT 1. This is a read-only connectivity check.
-
-## JavaScript workspace
-
-From the repository root, run pnpm dev to start the Next.js web app on port 3000 and the NestJS API on port 4000 by default. Turbo watches the workspace and builds the API before starting it. The API respects API_PORT from the process environment or optional root .env file. Use Ctrl+C to stop the development tasks.
-
-Run pnpm install --frozen-lockfile before starting on a fresh checkout. The workspace stores pnpm packages under the ignored .pnpm-store directory so different shells use the same store. Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm test for TypeScript unit tests and pnpm build for production builds. Run `pnpm --filter @flowengine/api run test:integration` to build the API and test HTTP routing through Supertest.
-
-The root scripts also accept npm run build and npm run dev after a pnpm install. Use the pinned Node version and run these commands from the repository root.
-
-```powershell
+```sh
 pnpm install --frozen-lockfile
-npm run build
-npm run dev
+pnpm dev
 ```
 
-The npm commands launch the scripts. pnpm installs and links the workspace packages. The root manifest also installs pnpm 11.25.0 locally so Turbo can start workspace tasks from npm scripts.
+Open [the web app](http://localhost:3000) and [the API health endpoint](http://127.0.0.1:4000/health). The health endpoint returns `{"status":"ok"}`. Use Ctrl+C to stop both processes. The root `npm run build` and `npm run dev` commands also work after the pnpm install.
 
-The [JavaScript checks workflow](../../.github/workflows/javascript.yml) runs the frozen install, formatting, lint, type checks, unit tests, NestJS integration tests, and Playwright smoke tests on Ubuntu for pull requests and pushes to main.
+## Start PostgreSQL and Redis
 
-## Playwright smoke tests
+Create a root `.env` from [.env.example](../../.env.example) if you do not have one. In PowerShell, run `Copy-Item .env.example .env`. On Linux, run `cp .env.example .env`. Set `POSTGRES_PASSWORD` to a local password. Set `DATABASE_URL` to `postgresql://flowengine:<encoded-password>@127.0.0.1:5432/flowengine`, using your URL-encoded password.
 
-Install Chromium's headless shell, then run the tests from the repository root.
+| Setting | Default or purpose |
+| --- | --- |
+| `API_PORT` | NestJS loopback port, default `4000` |
+| `POSTGRES_PORT` | PostgreSQL host port, default `5432` |
+| `POSTGRES_PASSWORD` | Password used when PostgreSQL initializes an empty volume |
+| `DATABASE_URL` | PostgreSQL connection URL used by Prisma |
+| `REDIS_PORT` | Redis host port, default `6379` |
+| `REDIS_URL` | Worker connection URL, default `redis://127.0.0.1:6379` |
 
-```powershell
-pnpm exec playwright install chromium --only-shell
-pnpm run test:e2e
+If you change a host port, update the corresponding connection URL. The root `.env` is ignored by Git.
+
+```sh
+docker compose up -d --wait postgres redis
+pnpm --filter '@flowengine/database' run db:validate
+pnpm --filter '@flowengine/database' run db:check
+docker compose exec redis redis-cli ping
 ```
 
-The command builds the workspace and starts the test servers on loopback ports 4300 and 4400. Playwright checks the homepage in Chromium and requests the API health endpoint. It stops both servers when the run finishes.
+The Prisma connectivity check runs `SELECT 1` and the Redis command returns `PONG`. Use `docker compose logs postgres redis` if startup fails. Use `docker compose stop postgres redis` to stop both services and preserve their data. Changing `POSTGRES_PASSWORD` in `.env` only affects initialization of a new volume. Change the database role password first when reusing an existing volume.
 
-## FastAPI service
+## Start FastAPI
 
-With the pinned Python and uv versions available, run from the repository root:
+In a separate terminal, run:
 
-```powershell
-Push-Location apps/ai-service
+```sh
+cd apps/ai-service
 uv sync --locked
 uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSON status of ok confirms process liveness. Stop the server with Ctrl+C and run Pop-Location when finished.
+Open [the FastAPI health endpoint](http://127.0.0.1:8000/health). It returns `{"status":"ok"}`.
 
-Run the FastAPI tests from apps/ai-service with `uv run --locked python -m pytest`. The tests use an in-process client.
+## Check the execution worker
 
-## Execution worker
+With Redis running, build and start the worker from the repository root:
 
-Start local Redis, then build and start the standalone worker from the repository root. The worker reads REDIS_URL from the environment or the optional root .env and defaults to redis://127.0.0.1:6379. Match the URL port to REDIS_PORT if you change the published Redis port.
-
-```powershell
+```sh
 pnpm --filter '@flowengine/worker' run build
 pnpm --filter '@flowengine/worker' run start
 ```
 
-Wait for the worker to report that it is ready. In a second terminal, run the smoke producer.
+After the worker reports that it is ready, run `pnpm --filter '@flowengine/worker' run queue:smoke` in a second terminal. It enqueues a BullMQ job and waits for completion. Use Ctrl+C to stop the worker.
 
-```powershell
-pnpm --filter '@flowengine/worker' run queue:smoke
+## Run local checks
+
+```sh
+pnpm check
+pnpm test
+pnpm --filter '@flowengine/api' run test:integration
+pnpm exec playwright install chromium --only-shell
+pnpm run test:e2e
 ```
 
-The command enqueues a smoke job and waits for the worker to complete it. Stop the worker with Ctrl+C.
+The Playwright command builds the workspace and starts test servers on ports `4300` and `4400`. Use `pnpm build` for a standalone production build. On Linux, Playwright can install missing browser system libraries with `pnpm exec playwright install --with-deps --only-shell chromium`.
+
+From `apps/ai-service`, run:
+
+```sh
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked python -m pytest
+```
+
+See the workflows for [JavaScript checks](../../.github/workflows/javascript.yml), [Python checks](../../.github/workflows/python.yml), and [infrastructure integration](../../.github/workflows/infrastructure.yml).

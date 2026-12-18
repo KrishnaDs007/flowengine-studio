@@ -178,6 +178,24 @@ Added pnpm run test:e2e with Playwright 1.66.0. The command builds and starts th
 
 ## Setup Task 22 · JavaScript checks in GitHub Actions
 
+**Status** · Committed and pushed in 5abd552
+
+Added the Ubuntu workflow for pull requests and pushes to main. It installs the pinned Node and pnpm releases, runs workspace checks, unit and API integration tests, and builds the workspace for the Chromium smoke tests. Actionlint and local checks passed. The [hosted Ubuntu run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/50247118172) passed on PR #10.
+
+## Setup Task 23 · Python checks in GitHub Actions
+
+**Status** · Committed and pushed in dae506f
+
+Added the Ubuntu workflow for the FastAPI service. It uses the pinned Python and uv versions and runs a locked sync, Ruff lint and formatting checks, and pytest. Actionlint and local checks passed. The [hosted Ubuntu run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/50248522405) passed.
+
+## Setup Task 24 · Infrastructure integration checks
+
+**Status** · Committed and pushed in 02273b9
+
+Added a GitHub Actions job that starts PostgreSQL and Redis with Compose, checks Prisma connectivity, runs a BullMQ smoke job against the worker, and removes the CI containers and volumes. Actionlint and the embedded Bash syntax check passed. The [hosted Ubuntu run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/50249163535) passed the PostgreSQL and Redis checks.
+
+## Setup Task 25 · Local development guide
+
 **Status** · Ready for review
 
-Added the Ubuntu workflow for pull requests and pushes to main. It installs the pinned Node and pnpm releases, runs workspace checks, unit and API integration tests, and builds the workspace for the Chromium smoke tests. Actionlint passed and the project commands passed on Windows. A hosted Linux run is pending.
+Replaced planning-era installation recommendations with the pinned tool versions and current commands for the web app, API, FastAPI, PostgreSQL, Redis, and the execution worker. Collected the local checks and linked their GitHub Actions workflows.
