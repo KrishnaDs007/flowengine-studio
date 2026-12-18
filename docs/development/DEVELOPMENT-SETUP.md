@@ -85,7 +85,7 @@ uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000
 
 From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSON status of ok confirms process liveness. Stop the server with Ctrl+C and run Pop-Location when finished.
 
-Run the FastAPI tests from apps/ai-service with `uv run --locked python -m pytest`. The tests use an in-process client.
+Run the FastAPI tests from apps/ai-service with `uv run --locked python -m pytest`. The tests use an in-process client. The [Python checks workflow](../../.github/workflows/python.yml) runs the locked sync, Ruff lint and formatting, and pytest on Ubuntu.
 
 ## Execution worker
 
