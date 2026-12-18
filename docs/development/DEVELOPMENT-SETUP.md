@@ -48,7 +48,7 @@ Run pnpm --filter @flowengine/database run db:check to execute SELECT 1. This is
 
 From the repository root, run pnpm dev to start the Next.js web app on port 3000 and the NestJS API on port 4000 by default. Turbo watches the workspace and builds the API before starting it. The API respects API_PORT from the process environment or optional root .env file. Use Ctrl+C to stop the development tasks.
 
-Run pnpm install --frozen-lockfile before starting on a fresh checkout. The workspace stores pnpm packages under the ignored .pnpm-store directory so different shells use the same store. Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm build separately for production builds.
+Run pnpm install --frozen-lockfile before starting on a fresh checkout. The workspace stores pnpm packages under the ignored .pnpm-store directory so different shells use the same store. Run pnpm check for formatting, lint, and TypeScript checks. Run pnpm test for TypeScript unit tests and pnpm build for production builds.
 
 The root scripts also accept npm run build and npm run dev after a pnpm install. Use the pinned Node version and run these commands from the repository root.
 

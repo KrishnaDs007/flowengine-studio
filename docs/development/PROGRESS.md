@@ -148,6 +148,12 @@ Added a standalone TypeScript worker with an idle heartbeat and SIGINT and SIGTE
 
 ## Setup Task 17 · BullMQ queue
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 67cfd2d
 
 Added BullMQ 5.81.6 and a smoke producer that waits for the execution worker to finish a job. Frozen install, workspace checks, build, Redis URL validation, and the unavailable-server failure check passed on Windows. A successful job run against Redis remains pending.
+
+## Setup Task 18 · TypeScript unit tests
+
+**Status** · Ready for review
+
+Added a root Vitest command and seven unit tests for the worker Redis configuration. The tests cover loopback defaults, TLS, IPv6, credentials, database selection, and errors that omit the input URL. The tests run without Redis.
