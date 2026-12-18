@@ -9,8 +9,8 @@
     "build": "turbo run build",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck",
     "dev": "turbo watch dev",
-    "format": "prettier --write \"{apps,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
-    "format:check": "prettier --check \"{apps,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
+    "format": "prettier --write \"{apps/api,apps/web,apps/worker,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
+    "format:check": "prettier --check \"{apps/api,apps/web,apps/worker,packages}/**/*.{js,mjs,cjs,ts,tsx,json}\" \"*.{json,mjs}\" pnpm-workspace.yaml",
     "lint": "eslint apps/api apps/web apps/worker --max-warnings 0",
     "test": "vitest run",
     "typecheck": "turbo run typecheck"

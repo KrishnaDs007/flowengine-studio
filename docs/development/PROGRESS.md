@@ -160,6 +160,12 @@ Added a root Vitest command and seven unit tests for the worker Redis configurat
 
 ## Setup Task 19 · Python tests
 
-**Status** · Ready for review
+**Status** · Committed and pushed in edf5faf
 
 Added pytest and HTTPX2 as development dependencies. Two FastAPI liveness tests passed on Python 3.12.14. Ruff lint and formatting passed, and a production sync dry run confirmed the test dependencies were excluded.
+
+## Setup Task 20 · API integration tests
+
+**Status** · Ready for review
+
+Added Supertest coverage for the compiled NestJS module. Both health endpoint integration tests and all seven TypeScript unit tests passed. Scoped the Prettier glob to the JavaScript workspace after a Python cache directory caused a scan failure. The workspace checks passed after the change.
