@@ -199,3 +199,9 @@ Added a GitHub Actions job that starts PostgreSQL and Redis with Compose, checks
 **Status** · Ready for review
 
 Replaced planning-era installation recommendations with the pinned tool versions and current commands for the web app, API, FastAPI, PostgreSQL, Redis, and the execution worker. Collected the local checks and linked their GitHub Actions workflows.
+
+## Phase 2 · API request IDs
+
+**Status** · Ready for review
+
+Added server-generated request IDs to NestJS responses. HTTP integration tests verified distinct UUIDs on a successful liveness request and a 404 response, including a request with a client-supplied ID.

@@ -1,5 +1,6 @@
 require('reflect-metadata');
 
+const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { NestFactory } = require('@nestjs/core');
 const request = require('supertest');
@@ -21,6 +22,26 @@ test('GET /health returns the API liveness response', async () => {
     .get('/health')
     .expect('Content-Type', /application\/json/)
     .expect(200, { status: 'ok' });
+});
+
+test('requests receive distinct server-generated IDs', async () => {
+  const suppliedId = 'client-supplied-id';
+  const server = app.getHttpServer();
+  const first = await request(server)
+    .get('/health')
+    .set('X-Request-Id', suppliedId)
+    .expect(200);
+  const second = await request(server).get('/missing').expect(404);
+  const uuidV4 =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  assert.match(first.headers['x-request-id'], uuidV4);
+  assert.match(second.headers['x-request-id'], uuidV4);
+  assert.notEqual(first.headers['x-request-id'], suppliedId);
+  assert.notEqual(
+    first.headers['x-request-id'],
+    second.headers['x-request-id'],
+  );
 });
 
 test('POST /health returns HTTP 404', async () => {

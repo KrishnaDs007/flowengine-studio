@@ -1,11 +1,11 @@
 # Middleware and request flow
 
-Status: Planned. The Next.js and NestJS starters are available. The API serves a liveness endpoint while the request pipeline below remains planned.
+The NestJS API assigns each response a server-generated request ID, including liveness and routing errors. Structured request logging and the other controls below remain planned.
 
 | Boundary | Planned responsibility |
 | --- | --- |
 | Gateway | Route browser, API, and SSE requests on the same origin. Preserve request identity and avoid buffering event streams. |
-| API request middleware | Assign a request ID and collect structured request metadata. Redact credentials, sensitive headers, and payloads. |
+| API request middleware | Collect structured request metadata with the request ID. Redact credentials, sensitive headers, and payloads. |
 | Guards | Resolve the session, enforce tenant scope, and apply role policies. Authenticate public webhooks through their own signature and replay checks. |
 | Validation and errors | Validate request shapes before domain services run. Map expected failures to safe API problem responses. |
 | SSE | Authorize the workspace on connection and during replay and streaming. Keep replay cursors scoped to the authorized run. |
