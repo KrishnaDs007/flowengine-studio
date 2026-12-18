@@ -184,6 +184,12 @@ Added the Ubuntu workflow for pull requests and pushes to main. It installs the 
 
 ## Setup Task 23 · Python checks in GitHub Actions
 
+**Status** · Committed and pushed in dae506f
+
+Added the Ubuntu workflow for the FastAPI service. It uses the pinned Python and uv versions and runs a locked sync, Ruff lint and formatting checks, and pytest. Actionlint and local checks passed. The [hosted Ubuntu run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/50248522405) passed.
+
+## Setup Task 24 · Infrastructure integration checks
+
 **Status** · Ready for review
 
-Added the Ubuntu workflow for the FastAPI service. It uses the pinned Python and uv versions and runs a locked sync, Ruff lint and formatting checks, and pytest. Actionlint and local checks passed. The hosted run is pending.
+Added a GitHub Actions job that starts PostgreSQL and Redis with Compose, checks Prisma connectivity, runs a BullMQ smoke job against the worker, and removes the CI containers and volumes. Actionlint and the embedded Bash syntax check passed. Live execution is pending because Docker is unavailable locally.

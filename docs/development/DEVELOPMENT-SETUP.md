@@ -42,7 +42,7 @@ Expect PONG from redis-cli. The redis-data volume stores the append-only file ac
 
 Use the Node 24 release pinned in .node-version for Prisma. Run pnpm --filter @flowengine/database run db:validate to validate the PostgreSQL schema. To check connectivity, start the PostgreSQL service and set DATABASE_URL in the root .env. Use the local port and a URL-encoded password in postgresql://flowengine:<password>@127.0.0.1:5432/flowengine.
 
-Run pnpm --filter @flowengine/database run db:check to execute SELECT 1. This is a read-only connectivity check.
+Run pnpm --filter @flowengine/database run db:check to execute SELECT 1. This is a read-only connectivity check. The [infrastructure workflow](../../.github/workflows/infrastructure.yml) starts PostgreSQL and Redis with Compose, runs the Prisma connectivity check and a BullMQ smoke job, then removes the CI containers and volumes.
 
 ## JavaScript workspace
 
