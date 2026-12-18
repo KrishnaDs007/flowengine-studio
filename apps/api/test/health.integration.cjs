@@ -1,15 +1,21 @@
-require('reflect-metadata');
-
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
-const { NestFactory } = require('@nestjs/core');
 const request = require('supertest');
-const { AppModule } = require('../dist/app.module.js');
+const { createApi } = require('../dist/create-api.js');
 
 let app;
+const requestLogs = [];
 
 before(async () => {
-  app = await NestFactory.create(AppModule, { logger: false });
+  app = await createApi({
+    logger: {
+      log(entry) {
+        if (entry?.event === 'http.request.completed') requestLogs.push(entry);
+      },
+      error() {},
+      warn() {},
+    },
+  });
   app.getHttpAdapter().get('/test/unexpected-error', () => {
     throw new Error('internal test detail');
   });
@@ -84,4 +90,26 @@ test('unexpected errors return a generic HTTP 500 response', async () => {
     message: 'Internal Server Error',
     requestId: response.headers['x-request-id'],
   });
+});
+
+test('logs one correlated record for a malformed request without its contents', async () => {
+  const response = await request(app.getHttpServer())
+    .post('/health?token=private-query')
+    .set('Authorization', 'Bearer private-header')
+    .set('Content-Type', 'application/json')
+    .send('{private-body')
+    .expect(400);
+  const requestId = response.headers['x-request-id'];
+  const entries = requestLogs.filter((entry) => entry.requestId === requestId);
+
+  assert.equal(entries.length, 1);
+  assert.deepEqual(entries[0], {
+    event: 'http.request.completed',
+    requestId,
+    method: 'POST',
+    statusCode: 400,
+    durationMs: entries[0].durationMs,
+  });
+  assert.ok(Number.isInteger(entries[0].durationMs));
+  assert.ok(entries[0].durationMs >= 0);
 });

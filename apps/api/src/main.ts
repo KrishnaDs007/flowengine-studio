@@ -1,6 +1,4 @@
-import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
+import { createApi } from './create-api';
 
 function readApiPort(value: string | undefined): number {
   if (value === undefined) {
@@ -17,7 +15,7 @@ function readApiPort(value: string | undefined): number {
 
 async function bootstrap(): Promise<void> {
   const port = readApiPort(process.env.API_PORT);
-  const app = await NestFactory.create(AppModule);
+  const app = await createApi();
   await app.listen(port, '127.0.0.1');
 }
 

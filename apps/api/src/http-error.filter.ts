@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { STATUS_CODES, type ServerResponse } from 'node:http';
-import { ensureRequestId } from './request-id.middleware';
+import { ensureRequestId } from './http-request.middleware';
 
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {

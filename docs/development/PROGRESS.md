@@ -208,6 +208,12 @@ Added server-generated request IDs to NestJS responses. HTTP integration tests v
 
 ## Phase 2 · API error responses
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 64ac22f
 
 Added a global HTTP exception filter that preserves status codes and correlates JSON errors with the response request ID. Integration tests verified liveness, request IDs, and safe 400, 404, and 500 responses.
+
+## Phase 2 · Structured API request logs
+
+**Status** · Ready for review
+
+Added JSON completion logs with the request ID, HTTP method, status code, and duration. An integration test covered a rejected JSON request, and a live check matched the production console log to the response header. Workspace checks passed.
