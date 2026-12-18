@@ -145,3 +145,9 @@ Added Prisma 7.10.1 schema validation and a read-only PostgreSQL query for conne
 **Status** · Verified on Windows
 
 Added a standalone TypeScript worker with an idle heartbeat and SIGINT and SIGTERM shutdown handling. Frozen install, workspace checks, the production build, and startup and shutdown-handler smoke checks passed. Queue consumption is planned for the BullMQ task.
+
+## Setup Task 17 · BullMQ queue
+
+**Status** · Ready for review
+
+Added BullMQ 5.81.6 and a smoke producer that waits for the execution worker to finish a job. Frozen install, workspace checks, build, Redis URL validation, and the unavailable-server failure check passed on Windows. A successful job run against Redis remains pending.

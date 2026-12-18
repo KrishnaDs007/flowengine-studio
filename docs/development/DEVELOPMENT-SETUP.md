@@ -74,11 +74,17 @@ From another terminal, request http://127.0.0.1:8000/health. HTTP 200 with a JSO
 
 ## Execution worker
 
-Build and start the standalone worker from the repository root.
+Start local Redis, then build and start the standalone worker from the repository root. The worker reads REDIS_URL from the environment or the optional root .env and defaults to redis://127.0.0.1:6379. Match the URL port to REDIS_PORT if you change the published Redis port.
 
 ```powershell
 pnpm --filter '@flowengine/worker' run build
 pnpm --filter '@flowengine/worker' run start
 ```
 
-The worker logs startup and stays idle until BullMQ is connected in a later task. Stop it with Ctrl+C.
+Wait for the worker to report that it is ready. In a second terminal, run the smoke producer.
+
+```powershell
+pnpm --filter '@flowengine/worker' run queue:smoke
+```
+
+The command enqueues a smoke job and waits for the worker to complete it. Stop the worker with Ctrl+C.
