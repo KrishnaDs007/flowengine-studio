@@ -202,6 +202,12 @@ Replaced planning-era installation recommendations with the pinned tool versions
 
 ## Phase 2 · API request IDs
 
-**Status** · Ready for review
+**Status** · Committed and pushed in fe00477
 
 Added server-generated request IDs to NestJS responses. HTTP integration tests verified distinct UUIDs on a successful liveness request and a 404 response, including a request with a client-supplied ID.
+
+## Phase 2 · API error responses
+
+**Status** · Ready for review
+
+Added a global HTTP exception filter that preserves status codes and correlates JSON errors with the response request ID. Integration tests verified liveness, request IDs, and safe 400, 404, and 500 responses.

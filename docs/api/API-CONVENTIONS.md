@@ -8,6 +8,10 @@ Send explicit draft revisions with mutations. Scope Idempotency-Key by workspace
 
 Every API response includes an X-Request-Id header containing a server-generated UUID. Include that ID when reporting a failed request. The API assigns a fresh ID even when the client supplies an X-Request-Id header.
 
+## Error responses
+
+The API preserves the HTTP error status and returns JSON with code, message, and requestId. The code uses HTTP_<status>, such as HTTP_404. The message uses the standard HTTP status phrase. The requestId matches the X-Request-Id response header. Unexpected errors return HTTP 500 with the generic Internal Server Error message.
+
 ## Service liveness
 
 By default, the API starter serves GET /health on http://127.0.0.1:4000. Set API_PORT in the process environment or the optional root .env file to use a different loopback port. Use an integer from 1 to 65535. Process values take precedence, and invalid values stop startup. It returns HTTP 200 with a JSON status of ok when the process can serve requests. It does not check database, worker, or provider readiness. Build and start the API from the repository root.

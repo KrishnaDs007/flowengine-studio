@@ -10,6 +10,9 @@ let app;
 
 before(async () => {
   app = await NestFactory.create(AppModule, { logger: false });
+  app.getHttpAdapter().get('/test/unexpected-error', () => {
+    throw new Error('internal test detail');
+  });
   await app.init();
 });
 
@@ -45,5 +48,40 @@ test('requests receive distinct server-generated IDs', async () => {
 });
 
 test('POST /health returns HTTP 404', async () => {
-  await request(app.getHttpServer()).post('/health').expect(404);
+  const response = await request(app.getHttpServer())
+    .post('/health')
+    .expect(404);
+  assert.deepEqual(response.body, {
+    code: 'HTTP_404',
+    message: 'Not Found',
+    requestId: response.headers['x-request-id'],
+  });
+});
+
+test('malformed JSON returns a correlated HTTP 400 error', async () => {
+  const response = await request(app.getHttpServer())
+    .post('/health')
+    .set('Content-Type', 'application/json')
+    .send('{broken')
+    .expect(400);
+
+  assert.ok(response.headers['x-request-id']);
+  assert.deepEqual(response.body, {
+    code: 'HTTP_400',
+    message: 'Bad Request',
+    requestId: response.headers['x-request-id'],
+  });
+});
+
+test('unexpected errors return a generic HTTP 500 response', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/test/unexpected-error')
+    .expect(500);
+
+  assert.ok(response.headers['x-request-id']);
+  assert.deepEqual(response.body, {
+    code: 'HTTP_500',
+    message: 'Internal Server Error',
+    requestId: response.headers['x-request-id'],
+  });
 });
