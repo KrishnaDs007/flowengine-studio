@@ -33,6 +33,11 @@ test('GET /health returns the API liveness response', async () => {
     .expect(200, { status: 'ok' });
 });
 
+test('liveness is available only at the unversioned health path', async () => {
+  await request(app.getHttpServer()).get('/api/health').expect(404);
+  await request(app.getHttpServer()).get('/api/v1/health').expect(404);
+});
+
 test('requests receive distinct server-generated IDs', async () => {
   const suppliedId = 'client-supplied-id';
   const server = app.getHttpServer();

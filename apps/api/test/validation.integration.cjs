@@ -3,10 +3,10 @@ require('reflect-metadata');
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { Body, Controller, Module, Post } = require('@nestjs/common');
-const { NestFactory } = require('@nestjs/core');
 const { IsString } = require('class-validator');
 const request = require('supertest');
 const { AppModule } = require('../dist/app.module.js');
+const { createApi } = require('../dist/create-api.js');
 
 class ValidationBody {}
 IsString()(ValidationBody.prototype, 'name');
@@ -32,7 +32,7 @@ Module({
 let app;
 
 before(async () => {
-  app = await NestFactory.create(ValidationTestModule, { logger: false });
+  app = await createApi({ logger: false }, ValidationTestModule);
   await app.init();
 });
 
@@ -42,7 +42,7 @@ after(async () => {
 
 test('accepts a body that matches the DTO', async () => {
   await request(app.getHttpServer())
-    .post('/test/validation')
+    .post('/api/v1/test/validation')
     .send({ name: 'example' })
     .expect(201, { name: 'example' });
 });
@@ -54,7 +54,7 @@ test('rejects invalid and undeclared fields with a correlated error', async () =
     { name: 'example', extra: 'private' },
   ]) {
     const response = await request(app.getHttpServer())
-      .post('/test/validation')
+      .post('/api/v1/test/validation')
       .send(body)
       .expect(400);
 
@@ -65,5 +65,18 @@ test('rejects invalid and undeclared fields with a correlated error', async () =
       message: 'Bad Request',
       requestId,
     });
+  }
+});
+
+test('rejects unversioned and unsupported API route URLs', async () => {
+  for (const path of [
+    '/test/validation',
+    '/api/test/validation',
+    '/api/v2/test/validation',
+  ]) {
+    await request(app.getHttpServer())
+      .post(path)
+      .send({ name: 'example' })
+      .expect(404);
   }
 });

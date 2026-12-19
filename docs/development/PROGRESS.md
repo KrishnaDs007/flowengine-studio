@@ -220,6 +220,12 @@ Added JSON completion logs with the request ID, HTTP method, status code, and du
 
 ## Phase 2 · API request validation
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 5ddc022
 
 Added global validation for API DTOs. The integration suite verified that valid input reaches its controller and invalid or undeclared fields return a correlated HTTP 400 response. Frozen install and workspace checks passed.
+
+## Phase 2 · API route versioning
+
+**Status** · Ready for review
+
+Enabled NestJS URI versioning under /api/v1. The liveness route remains available at /health. Integration tests exercise a versioned route and verify that unsupported and unversioned URLs return 404.
