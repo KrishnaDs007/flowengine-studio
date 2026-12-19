@@ -12,6 +12,10 @@ Every API response includes an X-Request-Id header containing a server-generated
 
 The API preserves the HTTP error status and returns JSON with code, message, and requestId. The code uses HTTP_<status>, such as HTTP_404. The message uses the standard HTTP status phrase. The requestId matches the X-Request-Id response header. Unexpected errors return HTTP 500 with the generic Internal Server Error message.
 
+## Request validation
+
+Use DTO classes with explicit validation decorators for request bodies and query objects. The global validation pipe rejects undeclared fields and invalid values with HTTP 400. The response uses the standard error format and includes the request ID.
+
 ## Service liveness
 
 By default, the API starter serves GET /health on http://127.0.0.1:4000. Set API_PORT in the process environment or the optional root .env file to use a different loopback port. Use an integer from 1 to 65535. Process values take precedence, and invalid values stop startup. It returns HTTP 200 with a JSON status of ok when the process can serve requests. It does not check database, worker, or provider readiness. Build and start the API from the repository root.

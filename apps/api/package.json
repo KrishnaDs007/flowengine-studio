@@ -5,13 +5,15 @@
     "build": "tsc -p tsconfig.json",
     "dev": "pnpm run start",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
-    "test:integration": "pnpm run build && node --test test/health.integration.cjs",
+    "test:integration": "pnpm run build && node --test \"test/*.integration.cjs\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@nestjs/common": "11.1.27",
     "@nestjs/core": "11.1.27",
     "@nestjs/platform-express": "11.1.27",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },

@@ -214,6 +214,12 @@ Added a global HTTP exception filter that preserves status codes and correlates 
 
 ## Phase 2 · Structured API request logs
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 59675b4
 
 Added JSON completion logs with the request ID, HTTP method, status code, and duration. An integration test covered a rejected JSON request, and a live check matched the production console log to the response header. Workspace checks passed.
+
+## Phase 2 · API request validation
+
+**Status** · Ready for review
+
+Added global validation for API DTOs. The integration suite verified that valid input reaches its controller and invalid or undeclared fields return a correlated HTTP 400 response. Frozen install and workspace checks passed.
