@@ -1,8 +1,20 @@
 # API conventions
 
-Use versioned REST paths under /api/v1, JSON and ISO 8601 UTC timestamps. The API derives organization scope from the authorized workspace. Use opaque IDs and cursor pagination ordered by timestamp plus ID. Use a standard problem response with stable code, message, field errors when present and request ID. Return 401 for missing authentication, 404 for an object outside visible scope, 403 for an action forbidden on an already visible object, 409 for revision or idempotency conflict, 422 for invalid graph and 429 for limits. Never include internal exception text.
+Product routes default to /api/v1 through NestJS URI versioning. Use JSON and ISO 8601 UTC timestamps. Service liveness is available at GET /health outside the API prefix. The API derives organization scope from the authorized workspace. Use opaque IDs and cursor pagination ordered by timestamp plus ID. Use a standard problem response with stable code, message, field errors when present and request ID. Return 401 for missing authentication, 404 for an object outside visible scope, 403 for an action forbidden on an already visible object, 409 for revision or idempotency conflict, 422 for invalid graph and 429 for limits. Never include internal exception text.
 
 Send explicit draft revisions with mutations. Scope Idempotency-Key by workspace, actor and operation, and persist a request hash with the accepted run. Treat browser mutations as CSRF-protected. Credentials use write-only request fields. See [draft API contract](CONTRACT.md).
+
+## Request IDs
+
+Every API response includes an X-Request-Id header containing a server-generated UUID. Include that ID when reporting a failed request. The API assigns a fresh ID even when the client supplies an X-Request-Id header.
+
+## Error responses
+
+The API preserves the HTTP error status and returns JSON with code, message, and requestId. The code uses HTTP_<status>, such as HTTP_404. The message uses the standard HTTP status phrase. The requestId matches the X-Request-Id response header. Unexpected errors return HTTP 500 with the generic Internal Server Error message.
+
+## Request validation
+
+Use DTO classes with explicit validation decorators for request bodies and query objects. The global validation pipe rejects undeclared fields and invalid values with HTTP 400. The response uses the standard error format and includes the request ID.
 
 ## Service liveness
 

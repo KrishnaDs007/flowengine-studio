@@ -199,3 +199,33 @@ Added a GitHub Actions job that starts PostgreSQL and Redis with Compose, checks
 **Status** · Ready for review
 
 Replaced planning-era installation recommendations with the pinned tool versions and current commands for the web app, API, FastAPI, PostgreSQL, Redis, and the execution worker. Collected the local checks and linked their GitHub Actions workflows.
+
+## Phase 2 · API request IDs
+
+**Status** · Committed and pushed in fe00477
+
+Added server-generated request IDs to NestJS responses. HTTP integration tests verified distinct UUIDs on a successful liveness request and a 404 response, including a request with a client-supplied ID.
+
+## Phase 2 · API error responses
+
+**Status** · Committed and pushed in 64ac22f
+
+Added a global HTTP exception filter that preserves status codes and correlates JSON errors with the response request ID. Integration tests verified liveness, request IDs, and safe 400, 404, and 500 responses.
+
+## Phase 2 · Structured API request logs
+
+**Status** · Committed and pushed in 59675b4
+
+Added JSON completion logs with the request ID, HTTP method, status code, and duration. An integration test covered a rejected JSON request, and a live check matched the production console log to the response header. Workspace checks passed.
+
+## Phase 2 · API request validation
+
+**Status** · Committed and pushed in 5ddc022
+
+Added global validation for API DTOs. The integration suite verified that valid input reaches its controller and invalid or undeclared fields return a correlated HTTP 400 response. Frozen install and workspace checks passed.
+
+## Phase 2 · API route versioning
+
+**Status** · Ready for review
+
+Enabled NestJS URI versioning under /api/v1. The liveness route remains available at /health. Integration tests exercise a versioned route and verify that unsupported and unversioned URLs return 404.
