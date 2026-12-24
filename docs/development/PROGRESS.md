@@ -274,6 +274,12 @@ Registered a shared, lazy PostgreSQL pool in the API and connected it to the wor
 
 ## Phase 2 · Workspace permission guard
 
+**Status** · Committed and pushed in 5ae430a
+
+Added an opt-in NestJS guard and route decorator that check the authenticated actor, requested workspace scope and current role before the controller runs. HTTP tests exercised allowed, unauthenticated, malformed, out-of-scope and forbidden requests. JavaScript, Python and infrastructure CI passed on [PR #14](https://github.com/KrishnaDs007/flowengine-studio/pull/14).
+
+## Phase 2 · Server-side session authentication
+
 **Status** · Ready for review
 
-Added an opt-in NestJS guard and route decorator that check the authenticated actor, requested workspace scope and current role before the controller runs. HTTP tests exercised allowed, unauthenticated, malformed, out-of-scope and forbidden requests. Production session authentication and workspace controllers are planned.
+Added a NestJS guard that resolves an authenticated user from an active PostgreSQL session and runs before workspace permission checks. HTTP tests cover missing, malformed, duplicate and unknown cookies. Added an opt-in PostgreSQL test for active, expired and revoked sessions. Session issuance, login and browser mutation CSRF enforcement remain planned.
