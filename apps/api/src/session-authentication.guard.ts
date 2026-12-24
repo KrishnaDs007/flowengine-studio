@@ -10,13 +10,13 @@ import {
 import { PostgresService } from './postgres.service';
 import { hashSessionToken, sessionCookieName } from './session-token';
 
-export const authenticatedUserId = Symbol('authenticatedUserId');
+export const authenticatedSession = Symbol('authenticatedSession');
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export type SessionRequest = {
   method: string;
   headers: { cookie?: string; origin?: string };
-  [authenticatedUserId]?: string;
+  [authenticatedSession]?: { userId: string; tokenHash: string };
 };
 
 @Injectable()
@@ -48,14 +48,13 @@ export class SessionAuthenticationGuard implements CanActivate {
       }
     }
 
-    const userId = await this.postgres.findActiveSessionUser(
-      hashSessionToken(token),
-    );
+    const tokenHash = hashSessionToken(token);
+    const userId = await this.postgres.findActiveSessionUser(tokenHash);
     if (!userId) {
       throw new UnauthorizedException();
     }
 
-    request[authenticatedUserId] = userId;
+    request[authenticatedSession] = { userId, tokenHash };
     return true;
   }
 }

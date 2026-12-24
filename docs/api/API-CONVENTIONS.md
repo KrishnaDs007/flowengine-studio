@@ -24,6 +24,8 @@ For session-protected methods other than GET, HEAD and OPTIONS, the browser's Or
 
 `GET /api/v1/auth/login` starts the OIDC flow. The provider returns the browser to `GET /api/v1/auth/callback`, which resolves or enrolls the verified identity, issues its session, and redirects to the same-origin root. Enrollment creates a local account without tenant access. A rejected OIDC response returns 401. Unavailable OIDC configuration or discovery returns 503.
 
+`POST /api/v1/auth/logout` requires the active session cookie and trusted browser origin. It revokes the current session, expires its cookie and returns 204. Later requests with that revoked cookie return 401. Logout leaves the user's other sessions active.
+
 ## Service liveness
 
 By default, the API starter serves GET /health on http://127.0.0.1:4000. Set API_PORT in the process environment or the optional root .env file to use a different loopback port. Use an integer from 1 to 65535. Process values take precedence, and invalid values stop startup. It returns HTTP 200 with a JSON status of ok when the process can serve requests. It does not check database, worker, or provider readiness. Build and start the API from the repository root.

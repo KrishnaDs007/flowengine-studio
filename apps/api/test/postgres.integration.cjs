@@ -106,12 +106,15 @@ test(
 );
 
 test(
-  'issues sessions and rejects revoked and expired sessions in PostgreSQL',
+  'issues sessions, revokes only the logged-out session and rejects expired sessions in PostgreSQL',
   { skip: process.env.FLOWENGINE_TEST_POSTGRES !== '1' },
   async () => {
     const app = await createApi({ logger: false });
     const postgres = app.get(PostgresService);
     const database = new Client({ connectionString: process.env.DATABASE_URL });
+    const originalOrigin = process.env.WEB_ORIGIN;
+    const origin = 'https://studio.example';
+    process.env.WEB_ORIGIN = origin;
     let userId;
     try {
       await app.init();
@@ -143,18 +146,32 @@ test(
       );
       assert.equal(await postgres.findActiveSessionUser(tokenHash), userId);
 
-      await database.query(
-        'UPDATE sessions SET revoked_at = now() WHERE token_hash = $1',
-        [tokenHash],
-      );
+      const secondCookie = await app
+        .get(SessionIssuanceService)
+        .issueForVerifiedUser(userId);
+      const secondToken =
+        /^__Host-flowengine-session=([A-Za-z0-9_-]{43});/.exec(
+          secondCookie,
+        )?.[1];
+      assert.ok(secondToken);
+      const secondHash = createHash('sha256').update(secondToken).digest('hex');
+      const logout = await request(app.getHttpServer())
+        .post('/api/v1/auth/logout')
+        .set('Origin', origin)
+        .set('Cookie', cookie.split(';')[0])
+        .expect(204);
+      assert.match(logout.headers['set-cookie'][0], /Max-Age=0$/);
       assert.equal(await postgres.findActiveSessionUser(tokenHash), null);
+      assert.equal(await postgres.findActiveSessionUser(secondHash), userId);
 
       await database.query(
-        "UPDATE sessions SET revoked_at = NULL, expires_at = now() - interval '1 hour' WHERE token_hash = $1",
-        [tokenHash],
+        "UPDATE sessions SET expires_at = now() - interval '1 hour' WHERE token_hash = $1",
+        [secondHash],
       );
-      assert.equal(await postgres.findActiveSessionUser(tokenHash), null);
+      assert.equal(await postgres.findActiveSessionUser(secondHash), null);
     } finally {
+      if (originalOrigin === undefined) delete process.env.WEB_ORIGIN;
+      else process.env.WEB_ORIGIN = originalOrigin;
       try {
         if (userId) {
           await database.query('DELETE FROM sessions WHERE user_id = $1', [

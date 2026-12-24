@@ -24,6 +24,15 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0]?.user_id ?? null;
   }
 
+  async revokeSession(userId: string, tokenHash: string): Promise<void> {
+    await this.getPool().query(
+      `UPDATE sessions
+       SET revoked_at = CURRENT_TIMESTAMP
+       WHERE user_id = $1 AND token_hash = $2 AND revoked_at IS NULL`,
+      [userId, tokenHash],
+    );
+  }
+
   async findOrEnrollIdentityUser(
     issuer: string,
     subject: string,

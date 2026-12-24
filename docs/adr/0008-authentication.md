@@ -14,6 +14,8 @@ The API uses openid-client for discovery and the authorization code exchange wit
 
 The session guard requires an exact match between the browser's Origin header and the configured WEB_ORIGIN for methods other than GET, HEAD and OPTIONS. This applies to both session-only and workspace-protected handlers. The OIDC callback binds its own login transaction through state, nonce and PKCE. [OWASP origin verification guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#using-standard-headers-to-verify-origin)
 
+Logout revokes the current application session in PostgreSQL and expires its browser cookie after the update succeeds. The update is scoped to the authenticated user and session token hash. Other application sessions and the identity provider's session remain active.
+
 ## Trade-offs and consequences
 
 An identity provider owns credential entry and recovery. Server-side revocation is straightforward, with added session storage and CSRF enforcement. Provider selection, local profiles and linking additional identities to an existing account are open for Phase 2.

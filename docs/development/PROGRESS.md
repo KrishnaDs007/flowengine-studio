@@ -304,6 +304,12 @@ Added enrollment by verified issuer and subject with one atomic insert for the u
 
 ## Phase 2 · CSRF protection for browser mutations
 
+**Status** · Committed and pushed in e7e3234
+
+Added an origin check to the shared session guard for mutation requests. HTTP tests verified same-origin requests succeed, foreign or missing origins are rejected before database access, and invalid origin configuration blocks mutations while protected reads remain available. Hosted Python and [infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51537721763) passed.
+
+## Phase 2 · Logout and server-side session revocation
+
 **Status** · Ready for review
 
-Added an origin check to the shared session guard for mutation requests. HTTP tests verified same-origin requests succeed, foreign or missing origins are rejected before database access, and invalid origin configuration blocks mutations while protected reads remain available.
+Added a protected logout endpoint that revokes the current session before expiring its cookie. HTTP checks covered unauthenticated and cross-origin requests, revoked-cookie replay and a failed update. Embedded PostgreSQL verified that logout revoked only the selected session. Hosted verification of the new logout test is pending.

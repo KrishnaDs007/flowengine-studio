@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { PostgresService } from './postgres.service';
-import { hashSessionToken, sessionCookieName } from './session-token';
+import {
+  hashSessionToken,
+  sessionCookieAttributes,
+  sessionCookieName,
+} from './session-token';
 
 @Injectable()
 export class SessionIssuanceService {
@@ -14,6 +18,6 @@ export class SessionIssuanceService {
       hashSessionToken(token),
     );
 
-    return `${sessionCookieName}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Expires=${expiresAt.toUTCString()}`;
+    return `${sessionCookieName}=${token}; ${sessionCookieAttributes}; Expires=${expiresAt.toUTCString()}`;
   }
 }
