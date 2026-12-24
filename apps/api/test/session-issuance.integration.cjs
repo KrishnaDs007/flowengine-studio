@@ -9,14 +9,18 @@ test('issues fresh cookies and only passes token hashes to persistence', async (
   const expiresAt = new Date('2026-12-24T12:00:00Z');
   const sessions = [];
   const issuer = new SessionIssuanceService({
-    async createSession(userId, tokenHash) {
-      sessions.push({ userId, tokenHash });
+    async createSession(userId, tokenHash, previousTokenHash) {
+      sessions.push({ userId, tokenHash, previousTokenHash });
       return expiresAt;
     },
   });
 
-  for (let i = 0; i < 2; i++) {
-    const cookie = await issuer.issueForVerifiedUser('verified-user');
+  const previous = Buffer.alloc(32, 67).toString('base64url');
+  for (const priorToken of [null, previous]) {
+    const cookie = await issuer.issueForVerifiedUser(
+      'verified-user',
+      priorToken,
+    );
     const match =
       /^__Host-flowengine-session=([A-Za-z0-9_-]{43}); Path=\/; Secure; HttpOnly; SameSite=Lax; Expires=(.+)$/.exec(
         cookie,
@@ -28,6 +32,9 @@ test('issues fresh cookies and only passes token hashes to persistence', async (
     assert.deepEqual(sessions.at(-1), {
       userId: 'verified-user',
       tokenHash: createHash('sha256').update(token).digest('hex'),
+      previousTokenHash: priorToken
+        ? createHash('sha256').update(priorToken).digest('hex')
+        : null,
     });
   }
   assert.notEqual(sessions[0].tokenHash, sessions[1].tokenHash);

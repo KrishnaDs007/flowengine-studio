@@ -3,6 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { OidcClientService } from './oidc-client.service';
 import { PostgresService } from './postgres.service';
 import { SessionIssuanceService } from './session-issuance.service';
+import { readSessionToken } from './session-token';
 
 type OidcRequest = {
   headers: { cookie?: string };
@@ -47,7 +48,10 @@ export class OidcController {
     );
     response.appendHeader(
       'Set-Cookie',
-      await this.sessions.issueForVerifiedUser(userId),
+      await this.sessions.issueForVerifiedUser(
+        userId,
+        readSessionToken(request.headers.cookie),
+      ),
     );
   }
 }

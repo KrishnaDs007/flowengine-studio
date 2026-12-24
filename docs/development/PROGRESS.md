@@ -310,6 +310,12 @@ Added an origin check to the shared session guard for mutation requests. HTTP te
 
 ## Phase 2 · Logout and server-side session revocation
 
+**Status** · Committed and pushed in 0176850
+
+Added a protected logout endpoint that revokes the current session before expiring its cookie. HTTP checks covered unauthenticated and cross-origin requests, revoked-cookie replay and a failed update. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51552665717) verified that logout revoked only the selected session. Hosted Python checks also passed.
+
+## Phase 2 · Session rotation after login
+
 **Status** · Ready for review
 
-Added a protected logout endpoint that revokes the current session before expiring its cookie. HTTP checks covered unauthenticated and cross-origin requests, revoked-cookie replay and a failed update. Embedded PostgreSQL verified that logout revoked only the selected session. Hosted verification of the new logout test is pending.
+Added atomic rotation of the previous browser session after verified login. HTTP tests verified the callback passes the previous token only after verification. Embedded PostgreSQL verified account switching, scope and rollback when replacement issuance fails. Hosted rotation verification is pending.

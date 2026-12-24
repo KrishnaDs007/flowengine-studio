@@ -111,16 +111,18 @@ test('enrolls a verified OIDC identity before issuing a session', async (t) => {
     'issueForVerifiedUser',
     async () => '__Host-flowengine-session=fixture; Secure; HttpOnly; Path=/',
   );
+  const previousToken = Buffer.alloc(32, 67).toString('base64url');
 
   const call = (suppliedState) =>
     request(app.getHttpServer())
       .get(callback)
       .query({ code: 'fixture-code', state: suppliedState })
-      .set('Cookie', cookie);
+      .set('Cookie', `${cookie}; __Host-flowengine-session=${previousToken}`);
   await call('wrong').expect(401);
   assert.equal(tokenRequests, 0);
   await call(state).expect(401);
   assert.equal(enrollIdentity.mock.callCount(), 0);
+  assert.equal(issue.mock.callCount(), 0);
 
   nonceToSign = nonce;
   const result = await call(state)
@@ -131,7 +133,7 @@ test('enrolls a verified OIDC identity before issuing a session', async (t) => {
     issuer,
     'test-subject',
   ]);
-  assert.deepEqual(issue.mock.calls[0].arguments, [linkedUser]);
+  assert.deepEqual(issue.mock.calls[0].arguments, [linkedUser, previousToken]);
   assert.match(
     result.headers['set-cookie'][0],
     /^__Host-flowengine-oidc=; Max-Age=0;/,

@@ -22,7 +22,7 @@ Import `PostgresModule` in protected controller modules. Use `RequireSession` fo
 
 For session-protected methods other than GET, HEAD and OPTIONS, the browser's Origin header must exactly match the configured WEB_ORIGIN. Missing, opaque or mismatched origins return 403 when a session cookie is present. A missing or invalid WEB_ORIGIN returns 503 for these requests. Keep ordinary GET and HEAD handlers read-only.
 
-`GET /api/v1/auth/login` starts the OIDC flow. The provider returns the browser to `GET /api/v1/auth/callback`, which resolves or enrolls the verified identity, issues its session, and redirects to the same-origin root. Enrollment creates a local account without tenant access. A rejected OIDC response returns 401. Unavailable OIDC configuration or discovery returns 503.
+`GET /api/v1/auth/login` starts the OIDC flow. The provider returns the browser to `GET /api/v1/auth/callback`, which resolves or enrolls the verified identity, replaces any active session sent in that browser's session cookie, and redirects to the same-origin root. Enrollment creates a local account without tenant access. A rejected OIDC response returns 401. Unavailable OIDC configuration or discovery returns 503.
 
 `POST /api/v1/auth/logout` requires the active session cookie and trusted browser origin. It revokes the current session, expires its cookie and returns 204. Later requests with that revoked cookie return 401. Logout leaves the user's other sessions active.
 

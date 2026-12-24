@@ -8,7 +8,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { PostgresService } from './postgres.service';
-import { hashSessionToken, sessionCookieName } from './session-token';
+import { hashSessionToken, readSessionToken } from './session-token';
 
 export const authenticatedSession = Symbol('authenticatedSession');
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -25,12 +25,8 @@ export class SessionAuthenticationGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<SessionRequest>();
-    const tokens = (request.headers.cookie ?? '')
-      .split(';')
-      .map((cookie) => cookie.trim())
-      .filter((cookie) => cookie.startsWith(`${sessionCookieName}=`));
-    const token = tokens[0]?.slice(sessionCookieName.length + 1);
-    if (tokens.length !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    const token = readSessionToken(request.headers.cookie);
+    if (!token) {
       throw new UnauthorizedException();
     }
 

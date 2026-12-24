@@ -15,6 +15,81 @@ const scope = {
   userId: '00000000-0000-0000-0000-000000000003',
 };
 
+test(
+  'rotates the previous browser session atomically after login',
+  { skip: process.env.FLOWENGINE_TEST_POSTGRES !== '1' },
+  async () => {
+    const app = await createApi({ logger: false });
+    const postgres = app.get(PostgresService);
+    const database = new Client({ connectionString: process.env.DATABASE_URL });
+    const hash = (token) => createHash('sha256').update(token).digest('hex');
+    const tokenFromCookie = (cookie) => {
+      const token = /^__Host-flowengine-session=([A-Za-z0-9_-]{43});/.exec(
+        cookie,
+      )?.[1];
+      assert.ok(token);
+      return token;
+    };
+    let previousUser;
+    let verifiedUser;
+    try {
+      await app.init();
+      await database.connect();
+      previousUser = (
+        await database.query('INSERT INTO users DEFAULT VALUES RETURNING id')
+      ).rows[0].id;
+      verifiedUser = (
+        await database.query('INSERT INTO users DEFAULT VALUES RETURNING id')
+      ).rows[0].id;
+      const issuer = app.get(SessionIssuanceService);
+      const previous = tokenFromCookie(
+        await issuer.issueForVerifiedUser(previousUser),
+      );
+      const other = tokenFromCookie(
+        await issuer.issueForVerifiedUser(previousUser),
+      );
+
+      await assert.rejects(
+        postgres.createSession(verifiedUser, hash(other), hash(previous)),
+        { code: '23505' },
+      );
+      assert.equal(
+        await postgres.findActiveSessionUser(hash(previous)),
+        previousUser,
+      );
+
+      const replacement = tokenFromCookie(
+        await issuer.issueForVerifiedUser(verifiedUser, previous),
+      );
+      assert.notEqual(replacement, previous);
+      assert.equal(await postgres.findActiveSessionUser(hash(previous)), null);
+      assert.equal(
+        await postgres.findActiveSessionUser(hash(replacement)),
+        verifiedUser,
+      );
+      assert.equal(
+        await postgres.findActiveSessionUser(hash(other)),
+        previousUser,
+      );
+    } finally {
+      try {
+        const users = [previousUser, verifiedUser].filter(Boolean);
+        if (users.length) {
+          await database.query(
+            'DELETE FROM sessions WHERE user_id = ANY($1::uuid[])',
+            [users],
+          );
+          await database.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [
+            users,
+          ]);
+        }
+      } finally {
+        await Promise.all([database.end(), app.close()]);
+      }
+    }
+  },
+);
+
 test('resolves the provider and keeps liveness available without a database URL', async () => {
   const connectionString = process.env.DATABASE_URL;
   delete process.env.DATABASE_URL;

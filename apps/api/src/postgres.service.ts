@@ -82,12 +82,21 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0]?.user_id ?? null;
   }
 
-  async createSession(userId: string, tokenHash: string): Promise<Date> {
+  async createSession(
+    userId: string,
+    tokenHash: string,
+    previousTokenHash: string | null = null,
+  ): Promise<Date> {
     const { rows } = await this.getPool().query<{ expires_at: Date }>(
-      `INSERT INTO sessions (user_id, token_hash, expires_at)
+      `WITH revoked_session AS (
+         UPDATE sessions
+         SET revoked_at = CURRENT_TIMESTAMP
+         WHERE token_hash = $3 AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+       )
+       INSERT INTO sessions (user_id, token_hash, expires_at)
        VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '8 hours')
        RETURNING expires_at`,
-      [userId, tokenHash],
+      [userId, tokenHash, previousTokenHash],
     );
     const session = rows[0];
     if (!session) {
