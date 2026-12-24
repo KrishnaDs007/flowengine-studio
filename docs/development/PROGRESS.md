@@ -238,6 +238,12 @@ Added Prisma models for users and external identities, a generated PostgreSQL mi
 
 ## Phase 2 · Session persistence
 
+**Status** · Committed and pushed in 2ffe531 and ed0a731
+
+Added the session table, unique token hashes, expiry and revocation timestamps, and indexes by user and expiry. Matched the test fixture's timestamp precision to the session column. The [hosted PostgreSQL 17 workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51528190848) passed both migrations and their SQL assertions.
+
+## Phase 2 · Organization and workspace persistence
+
 **Status** · Ready for review
 
-Added the session table, unique token hashes, expiry and revocation timestamps, and indexes by user and expiry. Local PostgreSQL checks verified that both migrations apply, existing users remain intact, and the identity and session assertions roll back their fixtures. Hosted verification of the session migration is pending.
+Added organization and workspace tables and a composite key for future workspace-scoped foreign keys. Checked that PostgreSQL rejects orphan workspaces and restricts deletion of an organization that still has workspaces. Prisma validation, Actionlint and the three SQL fixtures passed locally. Hosted verification of the new migration is pending.

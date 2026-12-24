@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Phase 2 includes Prisma migrations for users, external identities and sessions. Other tables below describe the target schema. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
+PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Phase 2 includes Prisma migrations for users, external identities, sessions, organizations and workspaces. The remaining tables below describe the target schema. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
 
 The initial migration links each external identity to a user and enforces a unique issuer and subject pair. PostgreSQL generates UUIDs and timestamps. The foreign key restricts user deletion while identity rows still reference that user.
 
@@ -18,6 +18,8 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 | credentials, credential_versions | Workspace scope, encrypted payload and wrapped key metadata. Keep secret values out of graphs. |
 | audits, usage counters | Tenant-scoped append-only audit metadata and atomic quota counters. |
 
-Workspace rows carry organization and workspace identifiers. Use composite foreign keys for cross-record tenant integrity and scoped predicates on every read and write. Index runs by scope, time and ID for cursor paging, and index ready work by status and availability. Use independent retention policies for payloads, logs, metadata and audit. Verify deletion and backup restoration before production.
+Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. The unique pair of organization and workspace IDs supports composite foreign keys for scoped records and indexes lookups by organization. Memberships and API authorization are planned.
+
+Workspace-scoped rows carry organization and workspace identifiers. Use composite foreign keys for cross-record tenant integrity and scoped predicates on every read and write. Index runs by scope, time and ID for cursor paging, and index ready work by status and availability. Use independent retention policies for payloads, logs, metadata and audit. Verify deletion and backup restoration before production.
 
 Publish under a workflow lock with expected draft revision. Admission atomically records source dedupe, graph snapshot reference, initial steps, events and dispatch intents. A step transition atomically commits outcome, newly eligible steps, events and dispatch intents. Make network calls outside database transactions. Use bounded batches and row locking with SKIP LOCKED for relay claims. Use compare-and-set fences for worker writes.
