@@ -2,10 +2,10 @@ import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { HealthController } from './health.controller';
 import { HttpErrorFilter } from './http-error.filter';
-import { PostgresModule } from './postgres.module';
+import { SessionModule } from './session.module';
 
 @Module({
-  imports: [PostgresModule],
+  imports: [SessionModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },

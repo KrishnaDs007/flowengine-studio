@@ -14,15 +14,18 @@ import { Reflector } from '@nestjs/core';
 import { isUUID } from 'class-validator';
 import { PostgresService } from './postgres.service';
 import {
+  authenticatedUserId,
+  SessionAuthenticationGuard,
+  type SessionRequest,
+} from './session-authentication.guard';
+import {
   canPerformWorkspaceAction,
   type WorkspaceAction,
 } from './workspace-permissions';
 
-export const authenticatedUserId = Symbol('authenticatedUserId');
 const workspaceAction = Symbol('workspaceAction');
 
-type WorkspaceRequest = {
-  [authenticatedUserId]?: string;
+type WorkspaceRequest = SessionRequest & {
   params: { organizationId?: string; workspaceId?: string };
 };
 
@@ -71,6 +74,6 @@ export class WorkspacePermissionGuard implements CanActivate {
 export function RequireWorkspacePermission(action: WorkspaceAction) {
   return applyDecorators(
     SetMetadata(workspaceAction, action),
-    UseGuards(WorkspacePermissionGuard),
+    UseGuards(SessionAuthenticationGuard, WorkspacePermissionGuard),
   );
 }

@@ -11,8 +11,36 @@ export class PostgresService implements OnModuleDestroy {
   async findWorkspaceGrant(
     scope: WorkspaceScope,
   ): Promise<WorkspaceGrant | null> {
+    return findWorkspaceGrant(this.getPool(), scope);
+  }
+
+  async findActiveSessionUser(tokenHash: string): Promise<string | null> {
+    const { rows } = await this.getPool().query<{ user_id: string }>(
+      `SELECT user_id
+       FROM sessions
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP`,
+      [tokenHash],
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
+  async createSession(userId: string, tokenHash: string): Promise<Date> {
+    const { rows } = await this.getPool().query<{ expires_at: Date }>(
+      `INSERT INTO sessions (user_id, token_hash, expires_at)
+       VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '8 hours')
+       RETURNING expires_at`,
+      [userId, tokenHash],
+    );
+    const session = rows[0];
+    if (!session) {
+      throw new Error('PostgreSQL did not return the new session expiry.');
+    }
+    return session.expires_at;
+  }
+
+  private getPool(): Pool {
     this.pool ??= this.createPool();
-    return findWorkspaceGrant(this.pool, scope);
+    return this.pool;
   }
 
   async onModuleDestroy(): Promise<void> {

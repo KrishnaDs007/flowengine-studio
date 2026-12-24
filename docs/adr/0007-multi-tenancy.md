@@ -8,7 +8,7 @@ Use shared PostgreSQL tables with organization and workspace scoping, explicit a
 
 The Phase 2 schema gives each user at most one membership per organization and one role grant per workspace. A grant requires membership in the workspace's organization. Removing the organization membership deletes its workspace grants.
 
-The initial application permission policy follows the product requirements. Admins manage memberships and credentials and read audit metadata. Editors edit and test drafts. Operators publish workflows, read runs and cancel runs. Each action requires its explicit role and a grant for the same organization, workspace and authenticated user. Roles have no implicit hierarchy. The API's PostgreSQL provider queries the grant using all three identifiers. A NestJS guard enforces this policy on decorated handlers. Production session authentication, stream enforcement and recording audit events are planned.
+The initial application permission policy follows the product requirements. Admins manage memberships and credentials and read audit metadata. Editors edit and test drafts. Operators publish workflows, read runs and cancel runs. Each action requires its explicit role and a grant for the same organization, workspace and authenticated user. Roles have no implicit hierarchy. The API's PostgreSQL provider queries the grant using all three identifiers. A NestJS guard enforces this policy on decorated handlers after session authentication. Stream enforcement and recording audit events are planned.
 
 ## Trade-offs and consequences
 

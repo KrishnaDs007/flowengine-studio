@@ -18,7 +18,7 @@ Use DTO classes with explicit validation decorators for request bodies and query
 
 ## Workspace permissions
 
-Workspace controllers can apply `RequireWorkspacePermission` to a handler with `organizationId` and `workspaceId` route parameters. The guard uses the authenticated user ID supplied by server-side authentication and checks the current grant against both route identifiers. It returns 401 without an authenticated user, 400 for malformed scope, 404 for an absent grant and 403 when a visible workspace grant lacks the required permission. Import `PostgresModule` in the controller's module. Session authentication and product workspace handlers are planned.
+Import `PostgresModule` in protected controller modules. Use `RequireSession` for handlers that need an active server-side session. Use `RequireWorkspacePermission` for handlers with `organizationId` and `workspaceId` route parameters. It authenticates the session first and checks the current grant against both route identifiers. It returns 401 without an active session, 400 for malformed scope, 404 for an absent grant and 403 when a visible workspace grant lacks the required permission. The planned login callback will call the issuance service after verifying the user's identity. Product workspace handlers are planned. Browser mutation handlers require CSRF protection.
 
 ## Service liveness
 
