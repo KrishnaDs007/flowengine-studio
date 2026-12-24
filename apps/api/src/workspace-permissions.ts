@@ -1,6 +1,6 @@
 export type WorkspaceRole = 'admin' | 'editor' | 'operator';
 
-type WorkspaceAction =
+export type WorkspaceAction =
   | 'manage-memberships'
   | 'manage-credentials'
   | 'read-audit'

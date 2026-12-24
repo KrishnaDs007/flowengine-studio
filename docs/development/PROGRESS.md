@@ -268,6 +268,12 @@ Added a parameterized PostgreSQL lookup keyed by organization, workspace and use
 
 ## Phase 2 · API PostgreSQL connection provider
 
+**Status** · Committed and pushed in 2687186
+
+Registered a shared, lazy PostgreSQL pool in the API and connected it to the workspace grant lookup. Verified that liveness still works without database configuration. The [hosted PostgreSQL integration test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51531300654) queried the live database through the API provider and verified pool shutdown. JavaScript and Python CI also passed.
+
+## Phase 2 · Workspace permission guard
+
 **Status** · Ready for review
 
-Registered a shared, lazy PostgreSQL pool in the API and connected it to the workspace grant lookup. The pool uses DATABASE_URL, limits connections and closes with the NestJS app. Verified that liveness still works without database configuration. The infrastructure workflow includes an opt-in test against its PostgreSQL service. Hosted verification of the provider is pending.
+Added an opt-in NestJS guard and route decorator that check the authenticated actor, requested workspace scope and current role before the controller runs. HTTP tests exercised allowed, unauthenticated, malformed, out-of-scope and forbidden requests. Production session authentication and workspace controllers are planned.
