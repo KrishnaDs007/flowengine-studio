@@ -39,6 +39,8 @@ pnpm --filter '@flowengine/database' run db:check
 docker compose exec redis redis-cli ping
 ```
 
+With DATABASE_URL set to your local PostgreSQL instance, run `pnpm --filter @flowengine/database run db:migrate` to apply pending migrations. Infrastructure CI also deploys the migrations and checks identity constraints in a transaction that rolls back its test data.
+
 The Prisma connectivity check runs `SELECT 1` and the Redis command returns `PONG`. Use `docker compose logs postgres redis` if startup fails. Use `docker compose stop postgres redis` to stop both services and preserve their data. Changing `POSTGRES_PASSWORD` in `.env` only affects initialization of a new volume. Change the database role password first when reusing an existing volume.
 
 ## Start FastAPI

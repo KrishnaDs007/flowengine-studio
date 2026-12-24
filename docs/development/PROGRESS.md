@@ -226,6 +226,12 @@ Added global validation for API DTOs. The integration suite verified that valid 
 
 ## Phase 2 · API route versioning
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 17555b7
 
 Enabled NestJS URI versioning under /api/v1. The liveness route remains available at /health. Integration tests exercise a versioned route and verify that unsupported and unversioned URLs return 404.
+
+## Phase 2 · Initial identity schema
+
+**Status** · Ready for review
+
+Added Prisma models for users and external identities, a generated PostgreSQL migration, and a migration command. Prisma schema validation passed. Added migration deployment and constraint assertions to infrastructure CI. The SQL migration and assertions passed locally on embedded PostgreSQL 19.0. The hosted PostgreSQL 17 run remains pending.
