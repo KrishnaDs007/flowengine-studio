@@ -250,6 +250,12 @@ Added organization and workspace tables and a composite key for future workspace
 
 ## Phase 2 · Membership and role persistence
 
+**Status** · Committed and pushed in 1bfc450
+
+Added organization memberships and workspace grants for admin, editor and operator. SQL checks verified that PostgreSQL rejects cross-organization grants, grants without organization membership, duplicate grants and invalid roles. Removing organization membership revoked its workspace grants. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51529174838) passed all four migrations and SQL fixtures.
+
+## Phase 2 · Workspace permission policy
+
 **Status** · Ready for review
 
-Added organization memberships and workspace grants for admin, editor and operator. SQL checks verified that PostgreSQL rejects cross-organization grants, grants without organization membership, duplicate grants and invalid roles. Removing organization membership revoked its workspace grants. All four migrations and fixtures passed locally, along with Prisma validation and Actionlint. Hosted membership verification is pending.
+Added explicit workspace permissions for admin, editor and operator. The policy requires a grant for the same organization, workspace and authenticated user. Unit tests cover all role and action combinations and reject missing or mismatched grants. Route enforcement and database grant lookup are planned.

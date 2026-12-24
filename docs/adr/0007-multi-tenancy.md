@@ -6,7 +6,9 @@ Status: Proposed for Phase 0 review.
 
 Use shared PostgreSQL tables with organization and workspace scoping, explicit authorization and scoped foreign keys.
 
-The Phase 2 schema gives each user at most one membership per organization and one role grant per workspace. Initial workspace roles are admin, editor and operator, based on the product requirements. A grant requires membership in the workspace's organization. Removing the organization membership deletes its workspace grants. The application permission policy and audit trail are planned.
+The Phase 2 schema gives each user at most one membership per organization and one role grant per workspace. A grant requires membership in the workspace's organization. Removing the organization membership deletes its workspace grants.
+
+The initial application permission policy follows the product requirements. Admins manage memberships and credentials and read audit metadata. Editors edit and test drafts. Operators publish workflows, read runs and cancel runs. Each action requires its explicit role and a grant for the same organization, workspace and authenticated user. Roles have no implicit hierarchy. Loading current grants from the database, enforcing permissions on routes and streams, and recording audit events are planned.
 
 ## Trade-offs and consequences
 
