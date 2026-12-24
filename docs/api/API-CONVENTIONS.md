@@ -18,7 +18,9 @@ Use DTO classes with explicit validation decorators for request bodies and query
 
 ## Workspace permissions
 
-Import `PostgresModule` in protected controller modules. Use `RequireSession` for handlers that need an active server-side session. Use `RequireWorkspacePermission` for handlers with `organizationId` and `workspaceId` route parameters. It authenticates the session first and checks the current grant against both route identifiers. It returns 401 without an active session, 400 for malformed scope, 404 for an absent grant and 403 when a visible workspace grant lacks the required permission. Product workspace handlers are planned. Browser mutation handlers require CSRF protection.
+Import `PostgresModule` in protected controller modules. Use `RequireSession` for handlers that need an active server-side session. Use `RequireWorkspacePermission` for handlers with `organizationId` and `workspaceId` route parameters. It authenticates the session first and checks the current grant against both route identifiers. It returns 401 without an active session, 400 for malformed scope, 404 for an absent grant and 403 when a visible workspace grant lacks the required permission. Product workspace handlers are planned.
+
+For session-protected methods other than GET, HEAD and OPTIONS, the browser's Origin header must exactly match the configured WEB_ORIGIN. Missing, opaque or mismatched origins return 403 when a session cookie is present. A missing or invalid WEB_ORIGIN returns 503 for these requests. Keep ordinary GET and HEAD handlers read-only.
 
 `GET /api/v1/auth/login` starts the OIDC flow. The provider returns the browser to `GET /api/v1/auth/callback`, which resolves or enrolls the verified identity, issues its session, and redirects to the same-origin root. Enrollment creates a local account without tenant access. A rejected OIDC response returns 401. Unavailable OIDC configuration or discovery returns 503.
 

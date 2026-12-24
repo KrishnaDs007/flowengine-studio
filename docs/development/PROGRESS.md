@@ -298,6 +298,12 @@ Added login and callback routes with a browser-bound PKCE flow. The callback ver
 
 ## Phase 2 · First-login identity enrollment
 
+**Status** · Committed and pushed in 98c8ebb
+
+Added enrollment by verified issuer and subject with one atomic insert for the user and identity. A conflict reuses the winning account and rolls back the competing insert. The [hosted PostgreSQL run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51535139156) verified that concurrent enrollment created one account and identity with no tenant grants. Hosted Python checks also passed.
+
+## Phase 2 · CSRF protection for browser mutations
+
 **Status** · Ready for review
 
-Added enrollment by verified issuer and subject with one atomic insert for the user and identity. A conflict reuses the winning account and rolls back the competing insert. Embedded PostgreSQL checks covered first login, repeat login, conflict rollback and the absence of tenant grants. The hosted concurrent-enrollment check is pending.
+Added an origin check to the shared session guard for mutation requests. HTTP tests verified same-origin requests succeed, foreign or missing origins are rejected before database access, and invalid origin configuration blocks mutations while protected reads remain available.

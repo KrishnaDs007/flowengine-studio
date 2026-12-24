@@ -1,5 +1,7 @@
 import {
+  ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
   UseGuards,
   type CanActivate,
@@ -9,9 +11,11 @@ import { PostgresService } from './postgres.service';
 import { hashSessionToken, sessionCookieName } from './session-token';
 
 export const authenticatedUserId = Symbol('authenticatedUserId');
+const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export type SessionRequest = {
-  headers: { cookie?: string };
+  method: string;
+  headers: { cookie?: string; origin?: string };
   [authenticatedUserId]?: string;
 };
 
@@ -28,6 +32,20 @@ export class SessionAuthenticationGuard implements CanActivate {
     const token = tokens[0]?.slice(sessionCookieName.length + 1);
     if (tokens.length !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
       throw new UnauthorizedException();
+    }
+
+    if (!safeMethods.has(request.method)) {
+      const trustedOrigin = URL.parse(process.env.WEB_ORIGIN ?? '');
+      if (
+        !trustedOrigin ||
+        !['https:', 'http:'].includes(trustedOrigin.protocol) ||
+        trustedOrigin.href !== `${trustedOrigin.origin}/`
+      ) {
+        throw new ServiceUnavailableException('Browser origin is unavailable.');
+      }
+      if (request.headers.origin !== trustedOrigin.origin) {
+        throw new ForbiddenException();
+      }
     }
 
     const userId = await this.postgres.findActiveSessionUser(

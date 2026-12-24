@@ -28,6 +28,7 @@ Create a root `.env` from [.env.example](../../.env.example) if you do not have 
 | `POSTGRES_PASSWORD` | Password used when PostgreSQL initializes an empty volume |
 | `DATABASE_URL` | PostgreSQL connection URL used by Prisma and the API's workspace grant lookup. The API opens connections on demand, and `/health` does not require a database. |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | Required for OIDC login. Configure an HTTPS issuer and register the HTTPS application's exact `/api/v1/auth/callback` URL with the provider. The public origin must serve the API and the application root. |
+| `WEB_ORIGIN` | Required for session-authenticated browser mutations. Set it to the public app origin, including the scheme and any non-default port, without a path or query. For OIDC deployments, use the HTTPS origin serving `OIDC_REDIRECT_URI`. |
 | `REDIS_PORT` | Redis host port, default `6379` |
 | `REDIS_URL` | Worker connection URL, default `redis://127.0.0.1:6379` |
 
