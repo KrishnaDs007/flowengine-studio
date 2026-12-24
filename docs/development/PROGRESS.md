@@ -286,6 +286,36 @@ Added a NestJS guard that resolves an authenticated user from an active PostgreS
 
 ## Phase 2 · Session issuance
 
+**Status** · Committed and pushed in ed3cc69
+
+Added an issuance service for a server-verified user. It persists the token hash before returning a secure cookie with an eight-hour expiry. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51532989255) passed the live issuance, expiration and revocation checks.
+
+## Phase 2 · OIDC login callback
+
+**Status** · Committed and pushed in aa0e13d
+
+Added login and callback routes with a browser-bound PKCE flow. The callback verified an ID token, resolved the linked local identity by issuer and subject and issued its session. HTTP integration tests used a simulated provider and signed ID tokens. Hosted Python and [infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51534650462) passed. Live provider verification and CSRF enforcement for browser mutations are pending.
+
+## Phase 2 · First-login identity enrollment
+
+**Status** · Committed and pushed in 98c8ebb
+
+Added enrollment by verified issuer and subject with one atomic insert for the user and identity. A conflict reuses the winning account and rolls back the competing insert. The [hosted PostgreSQL run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51535139156) verified that concurrent enrollment created one account and identity with no tenant grants. Hosted Python checks also passed.
+
+## Phase 2 · CSRF protection for browser mutations
+
+**Status** · Committed and pushed in e7e3234
+
+Added an origin check to the shared session guard for mutation requests. HTTP tests verified same-origin requests succeed, foreign or missing origins are rejected before database access, and invalid origin configuration blocks mutations while protected reads remain available. Hosted Python and [infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51537721763) passed.
+
+## Phase 2 · Logout and server-side session revocation
+
+**Status** · Committed and pushed in 0176850
+
+Added a protected logout endpoint that revokes the current session before expiring its cookie. HTTP checks covered unauthenticated and cross-origin requests, revoked-cookie replay and a failed update. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51552665717) verified that logout revoked only the selected session. Hosted Python checks also passed.
+
+## Phase 2 · Session rotation after login
+
 **Status** · Ready for review
 
-Added an issuance service for a server-verified user. It persists the token hash before returning a secure cookie with an eight-hour expiry. The OIDC callback that calls the service and CSRF enforcement for browser mutations remain planned.
+Added atomic rotation of the previous browser session after verified login. HTTP tests verified the callback passes the previous token only after verification. Embedded PostgreSQL verified account switching, scope and rollback when replacement issuance fails. Hosted rotation verification is pending.

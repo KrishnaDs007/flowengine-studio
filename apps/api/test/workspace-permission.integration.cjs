@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { after, before, test } = require('node:test');
-const { Controller, Get, Module } = require('@nestjs/common');
+const { Controller, Get, Module, Post } = require('@nestjs/common');
 const request = require('supertest');
 const { AppModule } = require('../dist/app.module.js');
 const { createApi } = require('../dist/create-api.js');
@@ -23,6 +23,7 @@ const sessionLookups = [];
 const token = Buffer.alloc(32, 97).toString('base64url');
 const tokenHash = createHash('sha256').update(token).digest('hex');
 const cookie = `__Host-flowengine-session=${token}`;
+const webOrigin = 'https://studio.example';
 let grant;
 let app;
 
@@ -34,6 +35,14 @@ class WorkspaceTestController {
   session() {
     return { authenticated: true };
   }
+
+  updateDraft() {
+    return { updated: true };
+  }
+
+  updateSession() {
+    return { updated: true };
+  }
 }
 const route = WorkspaceTestController.prototype;
 const descriptor = Object.getOwnPropertyDescriptor(route, 'listRuns');
@@ -42,6 +51,15 @@ RequireWorkspacePermission('read-runs')(route, 'listRuns', descriptor);
 const sessionDescriptor = Object.getOwnPropertyDescriptor(route, 'session');
 Get('session')(route, 'session', sessionDescriptor);
 RequireSession()(route, 'session', sessionDescriptor);
+const draftDescriptor = Object.getOwnPropertyDescriptor(route, 'updateDraft');
+Post('draft')(route, 'updateDraft', draftDescriptor);
+RequireWorkspacePermission('edit-draft')(route, 'updateDraft', draftDescriptor);
+const updateSessionDescriptor = Object.getOwnPropertyDescriptor(
+  route,
+  'updateSession',
+);
+Post('session')(route, 'updateSession', updateSessionDescriptor);
+RequireSession()(route, 'updateSession', updateSessionDescriptor);
 Controller('test/orgs/:organizationId/workspaces/:workspaceId')(
   WorkspaceTestController,
 );
@@ -157,4 +175,77 @@ test('hashes the cookie and requires an active session on a session-only route',
     .set('Cookie', `other=1; ${cookie}`)
     .expect(200, { authenticated: true });
   assert.equal(sessionLookups.at(-1), tokenHash);
+});
+
+test('requires an exact trusted origin on both kinds of protected mutation', async (t) => {
+  const originalOrigin = process.env.WEB_ORIGIN;
+  process.env.WEB_ORIGIN = webOrigin;
+  t.after(() => {
+    if (originalOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = originalOrigin;
+  });
+  grant = { ...scope, role: 'editor' };
+
+  for (const route of ['draft', 'session']) {
+    const url = path(organizationId, workspaceId).replace(/runs$/, route);
+    const sessionsBefore = sessionLookups.length;
+    const grantsBefore = lookups.length;
+    for (const origin of [
+      undefined,
+      'null',
+      'https://other.example',
+      'https://studio.example.attacker.example',
+      `${webOrigin}:8443`,
+    ]) {
+      const mutation = request(app.getHttpServer())
+        .post(url)
+        .set('Cookie', cookie);
+      if (origin !== undefined) mutation.set('Origin', origin);
+      const response = await mutation
+        .set('Host', 'other.example')
+        .set('X-Forwarded-Host', 'other.example')
+        .expect(403);
+      assert.equal(response.body.requestId, response.headers['x-request-id']);
+    }
+    assert.equal(sessionLookups.length, sessionsBefore);
+    assert.equal(lookups.length, grantsBefore);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Cookie', cookie)
+      .set('Origin', webOrigin)
+      .expect(201, { updated: true });
+  }
+
+  await request(app.getHttpServer())
+    .post(path(organizationId, workspaceId).replace(/runs$/, 'draft'))
+    .set('Origin', webOrigin)
+    .expect(401);
+});
+
+test('blocks mutations when WEB_ORIGIN is missing or malformed and keeps protected reads available', async (t) => {
+  const originalOrigin = process.env.WEB_ORIGIN;
+  t.after(() => {
+    if (originalOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = originalOrigin;
+  });
+  const url = path(organizationId, workspaceId).replace(/runs$/, 'session');
+  const before = sessionLookups.length;
+  for (const configuredOrigin of [
+    undefined,
+    `${webOrigin}/path`,
+    'file:///tmp',
+  ]) {
+    if (configuredOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = configuredOrigin;
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Cookie', cookie)
+      .set('Origin', webOrigin)
+      .expect(503);
+  }
+  assert.equal(sessionLookups.length, before);
+  await request(app.getHttpServer())
+    .get(url)
+    .set('Cookie', cookie)
+    .expect(200, { authenticated: true });
 });

@@ -14,7 +14,7 @@ import { Reflector } from '@nestjs/core';
 import { isUUID } from 'class-validator';
 import { PostgresService } from './postgres.service';
 import {
-  authenticatedUserId,
+  authenticatedSession,
   SessionAuthenticationGuard,
   type SessionRequest,
 } from './session-authentication.guard';
@@ -38,7 +38,7 @@ export class WorkspacePermissionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<WorkspaceRequest>();
-    const userId = request[authenticatedUserId];
+    const userId = request[authenticatedSession]?.userId;
     if (!userId || !isUUID(userId)) {
       throw new UnauthorizedException();
     }
