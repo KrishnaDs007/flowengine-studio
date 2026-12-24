@@ -262,6 +262,12 @@ Added explicit workspace permissions for admin, editor and operator. The policy 
 
 ## Phase 2 · Tenant-scoped workspace grant lookup
 
+**Status** · Committed and pushed in bfe3890
+
+Added a parameterized PostgreSQL lookup keyed by organization, workspace and user. A local database check verified matching grants, isolation between two tenants and grant removal after membership revocation. JavaScript, Python and infrastructure CI passed on [PR #14](https://github.com/KrishnaDs007/flowengine-studio/pull/14).
+
+## Phase 2 · API PostgreSQL connection provider
+
 **Status** · Ready for review
 
-Added a parameterized PostgreSQL lookup keyed by organization, workspace and user. A local database check verified matching grants, isolation between two tenants and grant removal after membership revocation. The API connection provider and route enforcement are planned.
+Registered a shared, lazy PostgreSQL pool in the API and connected it to the workspace grant lookup. The pool uses DATABASE_URL, limits connections and closes with the NestJS app. Verified that liveness still works without database configuration. The infrastructure workflow includes an opt-in test against its PostgreSQL service. Hosted verification of the provider is pending.

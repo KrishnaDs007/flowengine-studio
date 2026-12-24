@@ -16,6 +16,7 @@ function readApiPort(value: string | undefined): number {
 async function bootstrap(): Promise<void> {
   const port = readApiPort(process.env.API_PORT);
   const app = await createApi();
+  app.enableShutdownHooks();
   await app.listen(port, '127.0.0.1');
 }
 
