@@ -78,7 +78,7 @@ jobs:
           docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U flowengine -d flowengine \
             < packages/database/test/audit.integration.sql
           pnpm --filter @flowengine/api run build
-          FLOWENGINE_TEST_POSTGRES=1 node --test \
+          FLOWENGINE_TEST_POSTGRES=1 node --test --test-concurrency=1 \
             apps/api/test/postgres.integration.cjs apps/api/test/workspace-audit.integration.cjs
 
           node apps/worker/dist/main.js >"$worker_log" 2>&1 &
