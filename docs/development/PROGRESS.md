@@ -322,6 +322,12 @@ Added atomic rotation of the previous browser session after verified login. The 
 
 ## Phase 2 · Workspace audit persistence
 
+**Status** · Committed and pushed in b52517b
+
+Added a workspace-scoped audit events table with actor, action, target and request correlation metadata. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51554000941) applied the migration and passed the audit SQL checks for scope and record retention after membership removal.
+
+## Phase 2 · API workspace audit writer
+
 **Status** · Ready for review
 
-Added a workspace-scoped audit events table with actor, action, target and request correlation metadata. SQL checks verified rejection of mismatched workspace scope and unknown actors and preservation of history after membership removal. All five migrations and SQL fixtures passed on embedded PostgreSQL. Prisma validation and Actionlint passed. Hosted verification, API audit writers and append-only database privileges are pending.
+Added an injectable writer that binds the authorized workspace, actor, permitted action and server request ID in a parameterized PostgreSQL insert. HTTP tests verified allowed writes, scope and permission rejection, and the persisted parameter set. Embedded PostgreSQL verified insertion and scope rejection. Transactional integration with production workspace mutations and audit reads are planned.

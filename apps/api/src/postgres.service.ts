@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DatabaseError, Pool } from 'pg';
+import type { WorkspaceAuditEntry } from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
 import type { WorkspaceGrant, WorkspaceScope } from './workspace-permissions';
 
@@ -12,6 +13,23 @@ export class PostgresService implements OnModuleDestroy {
     scope: WorkspaceScope,
   ): Promise<WorkspaceGrant | null> {
     return findWorkspaceGrant(this.getPool(), scope);
+  }
+
+  async appendWorkspaceAuditEvent(event: WorkspaceAuditEntry): Promise<void> {
+    await this.getPool().query(
+      `INSERT INTO audit_events
+         (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        event.organizationId,
+        event.workspaceId,
+        event.userId,
+        event.action,
+        event.targetType,
+        event.targetId,
+        event.requestId,
+      ],
+    );
   }
 
   async findActiveSessionUser(tokenHash: string): Promise<string | null> {
