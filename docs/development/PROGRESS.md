@@ -286,6 +286,12 @@ Added a NestJS guard that resolves an authenticated user from an active PostgreS
 
 ## Phase 2 · Session issuance
 
+**Status** · Committed and pushed in ed3cc69
+
+Added an issuance service for a server-verified user. It persists the token hash before returning a secure cookie with an eight-hour expiry. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51532989255) passed the live issuance, expiration and revocation checks.
+
+## Phase 2 · OIDC login callback
+
 **Status** · Ready for review
 
-Added an issuance service for a server-verified user. It persists the token hash before returning a secure cookie with an eight-hour expiry. The OIDC callback that calls the service and CSRF enforcement for browser mutations remain planned.
+Added login and callback routes with a browser-bound PKCE flow. The callback verified an ID token, resolved the linked local identity by issuer and subject and issued its session. HTTP integration tests used a simulated provider and signed ID tokens. Live provider verification, identity enrollment and CSRF enforcement for browser mutations are pending.

@@ -24,6 +24,17 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0]?.user_id ?? null;
   }
 
+  async findIdentityUser(
+    issuer: string,
+    subject: string,
+  ): Promise<string | null> {
+    const { rows } = await this.getPool().query<{ user_id: string }>(
+      'SELECT user_id FROM identities WHERE issuer = $1 AND subject = $2',
+      [issuer, subject],
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
   async createSession(userId: string, tokenHash: string): Promise<Date> {
     const { rows } = await this.getPool().query<{ expires_at: Date }>(
       `INSERT INTO sessions (user_id, token_hash, expires_at)
