@@ -12,6 +12,8 @@ The initial application permission policy follows the product requirements. Admi
 
 ## Trade-offs and consequences
 
+Workspace audit records use a composite organization and workspace key. The actor references the user so that membership revocation preserves the historical record. Application audit writers must resolve current authorization and append only typed action and target metadata, excluding request bodies and credential values. Append-only database privileges and retention operations are planned.
+
 This keeps early operations economical. Every repository and stream must enforce scope. Consider RLS after proving transaction and pooling behavior, and separate databases only when tenancy requirements justify them.
 
 [Related architecture](../architecture/DATABASE-DESIGN.md).

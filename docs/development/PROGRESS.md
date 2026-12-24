@@ -316,6 +316,12 @@ Added a protected logout endpoint that revokes the current session before expiri
 
 ## Phase 2 · Session rotation after login
 
+**Status** · Committed and pushed in 54b77a8
+
+Added atomic rotation of the previous browser session after verified login. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51553124924) passed the live rotation check for account switching, scope and rollback when replacement issuance fails. Hosted Python checks also passed.
+
+## Phase 2 · Workspace audit persistence
+
 **Status** · Ready for review
 
-Added atomic rotation of the previous browser session after verified login. HTTP tests verified the callback passes the previous token only after verification. Embedded PostgreSQL verified account switching, scope and rollback when replacement issuance fails. Hosted rotation verification is pending.
+Added a workspace-scoped audit events table with actor, action, target and request correlation metadata. SQL checks verified rejection of mismatched workspace scope and unknown actors and preservation of history after membership removal. All five migrations and SQL fixtures passed on embedded PostgreSQL. Prisma validation and Actionlint passed. Hosted verification, API audit writers and append-only database privileges are pending.
