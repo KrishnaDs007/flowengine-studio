@@ -238,6 +238,42 @@ Added Prisma models for users and external identities, a generated PostgreSQL mi
 
 ## Phase 2 · Session persistence
 
+**Status** · Committed and pushed in 2ffe531 and ed0a731
+
+Added the session table, unique token hashes, expiry and revocation timestamps, and indexes by user and expiry. Matched the test fixture's timestamp precision to the session column. The [hosted PostgreSQL 17 workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51528190848) passed both migrations and their SQL assertions.
+
+## Phase 2 · Organization and workspace persistence
+
+**Status** · Committed and pushed in a8f16a2
+
+Added organization and workspace tables and a composite key for future workspace-scoped foreign keys. Verified that PostgreSQL rejects orphan workspaces and restricts deletion of an organization that still has workspaces. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51528620803) passed all three migrations and SQL fixtures.
+
+## Phase 2 · Membership and role persistence
+
+**Status** · Committed and pushed in 1bfc450
+
+Added organization memberships and workspace grants for admin, editor and operator. SQL checks verified that PostgreSQL rejects cross-organization grants, grants without organization membership, duplicate grants and invalid roles. Removing organization membership revoked its workspace grants. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51529174838) passed all four migrations and SQL fixtures.
+
+## Phase 2 · Workspace permission policy
+
+**Status** · Committed and pushed in 2b1593a
+
+Added explicit workspace permissions for admin, editor and operator. The policy requires a grant for the same organization, workspace and authenticated user. Unit tests covered role and action combinations and rejected missing or mismatched grants. JavaScript, Python and infrastructure checks passed on [PR #14](https://github.com/KrishnaDs007/flowengine-studio/pull/14).
+
+## Phase 2 · Tenant-scoped workspace grant lookup
+
+**Status** · Committed and pushed in bfe3890
+
+Added a parameterized PostgreSQL lookup keyed by organization, workspace and user. A local database check verified matching grants, isolation between two tenants and grant removal after membership revocation. JavaScript, Python and infrastructure CI passed on [PR #14](https://github.com/KrishnaDs007/flowengine-studio/pull/14).
+
+## Phase 2 · API PostgreSQL connection provider
+
+**Status** · Committed and pushed in 2687186
+
+Registered a shared, lazy PostgreSQL pool in the API and connected it to the workspace grant lookup. Verified that liveness still works without database configuration. The [hosted PostgreSQL integration test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51531300654) queried the live database through the API provider and verified pool shutdown. JavaScript and Python CI also passed.
+
+## Phase 2 · Workspace permission guard
+
 **Status** · Ready for review
 
-Added the session table, unique token hashes, expiry and revocation timestamps, and indexes by user and expiry. Local PostgreSQL checks verified that both migrations apply, existing users remain intact, and the identity and session assertions roll back their fixtures. Hosted verification of the session migration is pending.
+Added an opt-in NestJS guard and route decorator that check the authenticated actor, requested workspace scope and current role before the controller runs. HTTP tests exercised allowed, unauthenticated, malformed, out-of-scope and forbidden requests. Production session authentication and workspace controllers are planned.

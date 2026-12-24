@@ -16,6 +16,10 @@ The API preserves the HTTP error status and returns JSON with code, message, and
 
 Use DTO classes with explicit validation decorators for request bodies and query objects. The global validation pipe rejects undeclared fields and invalid values with HTTP 400. The response uses the standard error format and includes the request ID.
 
+## Workspace permissions
+
+Workspace controllers can apply `RequireWorkspacePermission` to a handler with `organizationId` and `workspaceId` route parameters. The guard uses the authenticated user ID supplied by server-side authentication and checks the current grant against both route identifiers. It returns 401 without an authenticated user, 400 for malformed scope, 404 for an absent grant and 403 when a visible workspace grant lacks the required permission. Import `PostgresModule` in the controller's module. Session authentication and product workspace handlers are planned.
+
 ## Service liveness
 
 By default, the API starter serves GET /health on http://127.0.0.1:4000. Set API_PORT in the process environment or the optional root .env file to use a different loopback port. Use an integer from 1 to 65535. Process values take precedence, and invalid values stop startup. It returns HTTP 200 with a JSON status of ok when the process can serve requests. It does not check database, worker, or provider readiness. Build and start the API from the repository root.

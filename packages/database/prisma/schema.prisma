@@ -3,10 +3,11 @@ datasource db {
 }
 
 model User {
-  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  identities Identity[]
-  sessions   Session[]
+  id                      String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  identities              Identity[]
+  sessions                Session[]
+  organizationMemberships OrganizationMembership[]
 
   @@map("users")
 }
@@ -23,6 +24,63 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model Organization {
+  id          String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspaces  Workspace[]
+  memberships OrganizationMembership[]
+
+  @@map("organizations")
+}
+
+model Workspace {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  name           String
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  memberships    WorkspaceMembership[]
+
+  @@unique([organizationId, id])
+  @@map("workspaces")
+}
+
+enum WorkspaceRole {
+  admin
+  editor
+  operator
+
+  @@map("workspace_role")
+}
+
+model OrganizationMembership {
+  organizationId       String                @map("organization_id") @db.Uuid
+  userId               String                @map("user_id") @db.Uuid
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  workspaceMemberships WorkspaceMembership[]
+
+  @@id([organizationId, userId])
+  @@index([userId])
+  @@map("organization_memberships")
+}
+
+model WorkspaceMembership {
+  organizationId         String                 @map("organization_id") @db.Uuid
+  workspaceId            String                 @map("workspace_id") @db.Uuid
+  userId                 String                 @map("user_id") @db.Uuid
+  role                   WorkspaceRole
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace              Workspace              @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  organizationMembership OrganizationMembership @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([organizationId, workspaceId, userId])
+  @@index([organizationId, userId])
+  @@map("workspace_memberships")
 }
 
 model Identity {

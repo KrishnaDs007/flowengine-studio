@@ -26,7 +26,7 @@ Create a root `.env` from [.env.example](../../.env.example) if you do not have 
 | `API_PORT` | NestJS loopback port, default `4000` |
 | `POSTGRES_PORT` | PostgreSQL host port, default `5432` |
 | `POSTGRES_PASSWORD` | Password used when PostgreSQL initializes an empty volume |
-| `DATABASE_URL` | PostgreSQL connection URL used by Prisma |
+| `DATABASE_URL` | PostgreSQL connection URL used by Prisma and the API's workspace grant lookup. The API opens connections on demand, and `/health` does not require a database. |
 | `REDIS_PORT` | Redis host port, default `6379` |
 | `REDIS_URL` | Worker connection URL, default `redis://127.0.0.1:6379` |
 

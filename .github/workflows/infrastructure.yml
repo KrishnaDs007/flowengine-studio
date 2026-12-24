@@ -71,6 +71,12 @@ jobs:
             < packages/database/test/identity.integration.sql
           docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U flowengine -d flowengine \
             < packages/database/test/session.integration.sql
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U flowengine -d flowengine \
+            < packages/database/test/tenancy.integration.sql
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U flowengine -d flowengine \
+            < packages/database/test/membership.integration.sql
+          pnpm --filter @flowengine/api run build
+          FLOWENGINE_TEST_POSTGRES=1 node --test apps/api/test/postgres.integration.cjs
 
           node apps/worker/dist/main.js >"$worker_log" 2>&1 &
           worker_pid=$!
