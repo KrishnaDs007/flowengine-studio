@@ -20,6 +20,8 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 
+The API grant lookup binds organization, workspace and authenticated user IDs as query parameters and matches them against the membership primary key. A missing row returns no grant for that scope. Callers must supply server-resolved scope and a PostgreSQL executor. Connection and route wiring are planned.
+
 Workspace-scoped rows carry organization and workspace identifiers. Use composite foreign keys for cross-record tenant integrity and scoped predicates on every read and write. Index runs by scope, time and ID for cursor paging, and index ready work by status and availability. Use independent retention policies for payloads, logs, metadata and audit. Verify deletion and backup restoration before production.
 
 Publish under a workflow lock with expected draft revision. Admission atomically records source dedupe, graph snapshot reference, initial steps, events and dispatch intents. A step transition atomically commits outcome, newly eligible steps, events and dispatch intents. Make network calls outside database transactions. Use bounded batches and row locking with SKIP LOCKED for relay claims. Use compare-and-set fences for worker writes.

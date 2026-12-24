@@ -1,4 +1,4 @@
-type WorkspaceRole = 'admin' | 'editor' | 'operator';
+export type WorkspaceRole = 'admin' | 'editor' | 'operator';
 
 type WorkspaceAction =
   | 'manage-memberships'
@@ -10,13 +10,13 @@ type WorkspaceAction =
   | 'read-runs'
   | 'cancel-run';
 
-type WorkspaceScope = {
+export type WorkspaceScope = {
   organizationId: string;
   workspaceId: string;
   userId: string;
 };
 
-type WorkspaceGrant = WorkspaceScope & { role: WorkspaceRole };
+export type WorkspaceGrant = WorkspaceScope & { role: WorkspaceRole };
 
 const allowedRoles: Record<WorkspaceAction, readonly WorkspaceRole[]> = {
   'manage-memberships': ['admin'],

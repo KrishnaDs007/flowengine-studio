@@ -256,6 +256,12 @@ Added organization memberships and workspace grants for admin, editor and operat
 
 ## Phase 2 · Workspace permission policy
 
+**Status** · Committed and pushed in 2b1593a
+
+Added explicit workspace permissions for admin, editor and operator. The policy requires a grant for the same organization, workspace and authenticated user. Unit tests covered role and action combinations and rejected missing or mismatched grants. JavaScript, Python and infrastructure checks passed on [PR #14](https://github.com/KrishnaDs007/flowengine-studio/pull/14).
+
+## Phase 2 · Tenant-scoped workspace grant lookup
+
 **Status** · Ready for review
 
-Added explicit workspace permissions for admin, editor and operator. The policy requires a grant for the same organization, workspace and authenticated user. Unit tests cover all role and action combinations and reject missing or mismatched grants. Route enforcement and database grant lookup are planned.
+Added a parameterized PostgreSQL lookup keyed by organization, workspace and user. A local database check verified matching grants, isolation between two tenants and grant removal after membership revocation. The API connection provider and route enforcement are planned.
