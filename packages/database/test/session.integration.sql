@@ -4,7 +4,7 @@ DO $$
 DECLARE
     account_id uuid;
     session_id uuid;
-    expiry timestamptz := now() + interval '1 hour';
+    expiry timestamptz(3) := now() + interval '1 hour';
 BEGIN
     INSERT INTO users DEFAULT VALUES RETURNING id INTO account_id;
 
