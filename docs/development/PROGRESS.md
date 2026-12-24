@@ -244,6 +244,12 @@ Added the session table, unique token hashes, expiry and revocation timestamps, 
 
 ## Phase 2 · Organization and workspace persistence
 
+**Status** · Committed and pushed in a8f16a2
+
+Added organization and workspace tables and a composite key for future workspace-scoped foreign keys. Verified that PostgreSQL rejects orphan workspaces and restricts deletion of an organization that still has workspaces. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51528620803) passed all three migrations and SQL fixtures.
+
+## Phase 2 · Membership and role persistence
+
 **Status** · Ready for review
 
-Added organization and workspace tables and a composite key for future workspace-scoped foreign keys. Checked that PostgreSQL rejects orphan workspaces and restricts deletion of an organization that still has workspaces. Prisma validation, Actionlint and the three SQL fixtures passed locally. Hosted verification of the new migration is pending.
+Added organization memberships and workspace grants for admin, editor and operator. SQL checks verified that PostgreSQL rejects cross-organization grants, grants without organization membership, duplicate grants and invalid roles. Removing organization membership revoked its workspace grants. All four migrations and fixtures passed locally, along with Prisma validation and Actionlint. Hosted membership verification is pending.
