@@ -232,6 +232,12 @@ Enabled NestJS URI versioning under /api/v1. The liveness route remains availabl
 
 ## Phase 2 · Initial identity schema
 
+**Status** · Committed and pushed in 19d5ab6
+
+Added Prisma models for users and external identities, a generated PostgreSQL migration, and a migration command. Prisma schema validation and local SQL assertions passed. The [hosted infrastructure workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51527151699) passed the migration and constraint checks on PostgreSQL 17.
+
+## Phase 2 · Session persistence
+
 **Status** · Ready for review
 
-Added Prisma models for users and external identities, a generated PostgreSQL migration, and a migration command. Prisma schema validation passed. Added migration deployment and constraint assertions to infrastructure CI. The SQL migration and assertions passed locally on embedded PostgreSQL 19.0. The hosted PostgreSQL 17 run remains pending.
+Added the session table, unique token hashes, expiry and revocation timestamps, and indexes by user and expiry. Local PostgreSQL checks verified that both migrations apply, existing users remain intact, and the identity and session assertions roll back their fixtures. Hosted verification of the session migration is pending.

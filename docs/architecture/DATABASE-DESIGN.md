@@ -1,8 +1,10 @@
 # Database design
 
-PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Phase 2 introduces the first Prisma migration for users and external identities. Other tables below describe the target schema. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
+PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Phase 2 includes Prisma migrations for users, external identities and sessions. Other tables below describe the target schema. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
 
 The initial migration links each external identity to a user and enforces a unique issuer and subject pair. PostgreSQL generates UUIDs and timestamps. The foreign key restricts user deletion while identity rows still reference that user.
+
+Each session belongs to a user and stores a unique hash of its opaque token, a creation timestamp, an expiry timestamp and an optional revocation timestamp. Indexes support lookup by user and cleanup by expiry. Session rows must be removed before deleting their user. Session issuance and enforcement are planned.
 
 | Records | Integrity and access |
 | --- | --- |
