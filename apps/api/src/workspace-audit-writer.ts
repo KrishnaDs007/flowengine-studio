@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { ServerResponse } from 'node:http';
 import { ensureRequestId } from './http-request.middleware';
-import { PostgresService } from './postgres.service';
+import { PostgresService, type PostgresTransaction } from './postgres.service';
 import {
   authorizedWorkspace,
   type WorkspaceRequest,
@@ -58,23 +58,63 @@ export class WorkspaceAuditWriter {
     action: AuditAction,
     targetId: string,
   ): Promise<void> {
+    const entry = this.prepareEntry(request, response, action);
+    await this.append(entry, targetId);
+  }
+
+  async runMutation<T>(
+    request: Pick<WorkspaceRequest, typeof authorizedWorkspace>,
+    response: ServerResponse,
+    action: AuditAction,
+    mutate: (
+      transaction: PostgresTransaction,
+      scope: Readonly<WorkspaceScope>,
+    ) => Promise<{ result: T; targetId: string }>,
+  ): Promise<T> {
+    const entry = this.prepareEntry(request, response, action);
+    const { organizationId, workspaceId, userId } = entry;
+    return this.postgres.withTransaction(async (transaction) => {
+      const { result, targetId } = await mutate(transaction, {
+        organizationId,
+        workspaceId,
+        userId,
+      });
+      await this.append(entry, targetId, transaction);
+      return result;
+    });
+  }
+
+  private prepareEntry(
+    request: Pick<WorkspaceRequest, typeof authorizedWorkspace>,
+    response: ServerResponse,
+    action: AuditAction,
+  ): Omit<WorkspaceAuditEntry, 'targetId'> {
     const scope = request[authorizedWorkspace];
     const event = auditActions[action];
     if (!scope || scope.action !== event?.permission) {
       throw new ForbiddenException();
     }
-    if (!isUUID(targetId)) {
-      throw new Error('Audit target ID must be a UUID.');
-    }
-
-    await this.postgres.appendWorkspaceAuditEvent({
+    return {
       organizationId: scope.organizationId,
       workspaceId: scope.workspaceId,
       userId: scope.userId,
       action,
       targetType: event.targetType,
-      targetId,
       requestId: ensureRequestId(response),
-    });
+    };
+  }
+
+  private async append(
+    entry: Omit<WorkspaceAuditEntry, 'targetId'>,
+    targetId: string,
+    transaction?: PostgresTransaction,
+  ): Promise<void> {
+    if (!isUUID(targetId)) {
+      throw new Error('Audit target ID must be a UUID.');
+    }
+    await this.postgres.appendWorkspaceAuditEvent(
+      { ...entry, targetId },
+      transaction,
+    );
   }
 }

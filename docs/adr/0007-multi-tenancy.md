@@ -12,7 +12,7 @@ The initial application permission policy follows the product requirements. Admi
 
 ## Trade-offs and consequences
 
-Workspace audit records use a composite organization and workspace key. The actor references the user so that membership revocation preserves the historical record. The API writer uses the scope and permission established by the route guard and appends an allowlisted action, target type and ID, and server-generated request ID. Handlers must derive the target ID from their scoped operation. Transactional integration with workspace mutations, append-only database privileges and retention operations are planned.
+Workspace audit records use a composite organization and workspace key. The actor references the user so that membership revocation preserves the historical record. The API writer uses the scope and permission established by the route guard and appends an allowlisted action, target type and ID, and server-generated request ID. Workspace mutation handlers use `runMutation` to execute their scoped SQL and append the audit row on one PostgreSQL connection. The handler derives the target ID from the mutation result. Either write failing rolls back both. Production mutation handlers, append-only database privileges and retention operations are planned.
 
 This keeps early operations economical. Every repository and stream must enforce scope. Consider RLS after proving transaction and pooling behavior, and separate databases only when tenancy requirements justify them.
 

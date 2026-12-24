@@ -1,8 +1,10 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { DatabaseError, Pool } from 'pg';
+import { DatabaseError, Pool, type PoolClient } from 'pg';
 import type { WorkspaceAuditEntry } from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
 import type { WorkspaceGrant, WorkspaceScope } from './workspace-permissions';
+
+export type PostgresTransaction = Pick<PoolClient, 'query'>;
 
 @Injectable()
 export class PostgresService implements OnModuleDestroy {
@@ -15,8 +17,11 @@ export class PostgresService implements OnModuleDestroy {
     return findWorkspaceGrant(this.getPool(), scope);
   }
 
-  async appendWorkspaceAuditEvent(event: WorkspaceAuditEntry): Promise<void> {
-    await this.getPool().query(
+  async appendWorkspaceAuditEvent(
+    event: WorkspaceAuditEntry,
+    connection: PostgresTransaction = this.getPool(),
+  ): Promise<void> {
+    await connection.query(
       `INSERT INTO audit_events
          (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -30,6 +35,28 @@ export class PostgresService implements OnModuleDestroy {
         event.requestId,
       ],
     );
+  }
+
+  async withTransaction<T>(
+    operation: (transaction: PostgresTransaction) => Promise<T>,
+  ): Promise<T> {
+    const client = await this.getPool().connect();
+    let discardClient = false;
+    try {
+      await client.query('BEGIN');
+      const result = await operation(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        discardClient = true;
+      }
+      throw error;
+    } finally {
+      client.release(discardClient);
+    }
   }
 
   async findActiveSessionUser(tokenHash: string): Promise<string | null> {
