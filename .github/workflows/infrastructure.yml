@@ -66,6 +66,11 @@ jobs:
           docker compose up -d --wait --wait-timeout 90 postgres redis
           pnpm --filter @flowengine/database run db:validate
           pnpm --filter @flowengine/database run db:check
+          pnpm --filter @flowengine/database run db:migrate
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U flowengine -d flowengine \
+            < packages/database/test/identity.integration.sql
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U flowengine -d flowengine \
+            < packages/database/test/session.integration.sql
 
           node apps/worker/dist/main.js >"$worker_log" 2>&1 &
           worker_pid=$!

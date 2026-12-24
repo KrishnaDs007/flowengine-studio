@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "db:check": "prisma db execute --file prisma/check.sql",
+    "db:migrate": "prisma migrate deploy",
     "db:validate": "prisma validate"
   },
   "devDependencies": {
