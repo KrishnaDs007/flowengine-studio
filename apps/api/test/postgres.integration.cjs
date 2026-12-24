@@ -1,10 +1,13 @@
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
+const { createHash } = require('node:crypto');
 const { test } = require('node:test');
 const { Client } = require('pg');
 const request = require('supertest');
 const { createApi } = require('../dist/create-api.js');
 const { PostgresService } = require('../dist/postgres.service.js');
+const {
+  SessionIssuanceService,
+} = require('../dist/session-issuance.service.js');
 
 const scope = {
   organizationId: '00000000-0000-0000-0000-000000000001',
@@ -49,13 +52,12 @@ test(
 );
 
 test(
-  'looks up active sessions and rejects revoked and expired sessions in PostgreSQL',
+  'issues sessions and rejects revoked and expired sessions in PostgreSQL',
   { skip: process.env.FLOWENGINE_TEST_POSTGRES !== '1' },
   async () => {
     const app = await createApi({ logger: false });
     const postgres = app.get(PostgresService);
     const database = new Client({ connectionString: process.env.DATABASE_URL });
-    const tokenHash = randomBytes(32).toString('hex');
     let userId;
     try {
       await app.init();
@@ -64,9 +66,26 @@ test(
         'INSERT INTO users DEFAULT VALUES RETURNING id',
       );
       userId = rows[0].id;
-      await database.query(
-        "INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
-        [userId, tokenHash],
+      const cookie = await app
+        .get(SessionIssuanceService)
+        .issueForVerifiedUser(userId);
+      const token = /^__Host-flowengine-session=([A-Za-z0-9_-]{43});/.exec(
+        cookie,
+      )?.[1];
+      assert.ok(token);
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const { rows: sessions } = await database.query(
+        'SELECT token_hash, created_at, expires_at FROM sessions WHERE user_id = $1',
+        [userId],
+      );
+      assert.equal(sessions.length, 1);
+      assert.equal(sessions[0].token_hash, tokenHash);
+      assert.equal(
+        sessions[0].expires_at - sessions[0].created_at,
+        8 * 60 * 60 * 1000,
+      );
+      assert.ok(
+        cookie.endsWith(`Expires=${sessions[0].expires_at.toUTCString()}`),
       );
       assert.equal(await postgres.findActiveSessionUser(tokenHash), userId);
 

@@ -5,11 +5,10 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { PostgresService } from './postgres.service';
+import { hashSessionToken, sessionCookieName } from './session-token';
 
 export const authenticatedUserId = Symbol('authenticatedUserId');
-const sessionCookie = '__Host-flowengine-session';
 
 export type SessionRequest = {
   headers: { cookie?: string };
@@ -25,14 +24,15 @@ export class SessionAuthenticationGuard implements CanActivate {
     const tokens = (request.headers.cookie ?? '')
       .split(';')
       .map((cookie) => cookie.trim())
-      .filter((cookie) => cookie.startsWith(`${sessionCookie}=`));
-    const token = tokens[0]?.slice(sessionCookie.length + 1);
+      .filter((cookie) => cookie.startsWith(`${sessionCookieName}=`));
+    const token = tokens[0]?.slice(sessionCookieName.length + 1);
     if (tokens.length !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
       throw new UnauthorizedException();
     }
 
-    const tokenHash = createHash('sha256').update(token).digest('hex');
-    const userId = await this.postgres.findActiveSessionUser(tokenHash);
+    const userId = await this.postgres.findActiveSessionUser(
+      hashSessionToken(token),
+    );
     if (!userId) {
       throw new UnauthorizedException();
     }

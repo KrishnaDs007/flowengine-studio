@@ -280,6 +280,12 @@ Added an opt-in NestJS guard and route decorator that check the authenticated ac
 
 ## Phase 2 · Server-side session authentication
 
+**Status** · Committed and pushed in 4fdf8ab
+
+Added a NestJS guard that resolves an authenticated user from an active PostgreSQL session and runs before workspace permission checks. HTTP tests covered missing, malformed, duplicate and unknown cookies. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51532343889) passed the provider and active, expired and revoked session checks.
+
+## Phase 2 · Session issuance
+
 **Status** · Ready for review
 
-Added a NestJS guard that resolves an authenticated user from an active PostgreSQL session and runs before workspace permission checks. HTTP tests cover missing, malformed, duplicate and unknown cookies. Added an opt-in PostgreSQL test for active, expired and revoked sessions. Session issuance, login and browser mutation CSRF enforcement remain planned.
+Added an issuance service for a server-verified user. It persists the token hash before returning a secure cookie with an eight-hour expiry. The OIDC callback that calls the service and CSRF enforcement for browser mutations remain planned.
