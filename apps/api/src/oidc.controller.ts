@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  Header,
-  Redirect,
-  Req,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Controller, Get, Header, Redirect, Req, Res } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
 import { OidcClientService } from './oidc-client.service';
 import { PostgresService } from './postgres.service';
@@ -49,10 +41,10 @@ export class OidcController {
       request.headers.cookie,
       query === -1 ? '' : request.originalUrl.slice(query),
     );
-    const userId = await this.postgres.findIdentityUser(issuer, subject);
-    if (!userId) {
-      throw new UnauthorizedException();
-    }
+    const userId = await this.postgres.findOrEnrollIdentityUser(
+      issuer,
+      subject,
+    );
     response.appendHeader(
       'Set-Cookie',
       await this.sessions.issueForVerifiedUser(userId),

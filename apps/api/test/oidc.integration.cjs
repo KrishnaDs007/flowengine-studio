@@ -48,7 +48,7 @@ function signIdToken(nonce) {
   return `${input}.${sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')}`;
 }
 
-test('uses a verified OIDC identity to issue a session and redirects to the app', async (t) => {
+test('enrolls a verified OIDC identity before issuing a session', async (t) => {
   const config = new oidc.Configuration(
     {
       issuer,
@@ -100,10 +100,10 @@ test('uses a verified OIDC identity to issue a session and redirects to the app'
       id_token: signIdToken(nonceToSign),
     });
   };
-  let linkedUser = null;
-  const identityLookup = t.mock.method(
+  const linkedUser = 'verified-user';
+  const enrollIdentity = t.mock.method(
     app.get(PostgresService),
-    'findIdentityUser',
+    'findOrEnrollIdentityUser',
     async () => linkedUser,
   );
   const issue = t.mock.method(
@@ -120,18 +120,14 @@ test('uses a verified OIDC identity to issue a session and redirects to the app'
   await call('wrong').expect(401);
   assert.equal(tokenRequests, 0);
   await call(state).expect(401);
-  assert.equal(identityLookup.mock.callCount(), 0);
+  assert.equal(enrollIdentity.mock.callCount(), 0);
 
   nonceToSign = nonce;
-  await call(state).expect(401);
-  assert.equal(issue.mock.callCount(), 0);
-
-  linkedUser = 'verified-user';
   const result = await call(state)
     .expect(303)
     .expect('Location', '/')
     .expect('Cache-Control', 'no-store');
-  assert.deepEqual(identityLookup.mock.calls.at(-1).arguments, [
+  assert.deepEqual(enrollIdentity.mock.calls[0].arguments, [
     issuer,
     'test-subject',
   ]);

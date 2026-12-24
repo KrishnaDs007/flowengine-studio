@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { Pool } from 'pg';
+import { DatabaseError, Pool } from 'pg';
 import { findWorkspaceGrant } from './workspace-grants';
 import type { WorkspaceGrant, WorkspaceScope } from './workspace-permissions';
 
@@ -24,7 +24,45 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0]?.user_id ?? null;
   }
 
-  async findIdentityUser(
+  async findOrEnrollIdentityUser(
+    issuer: string,
+    subject: string,
+  ): Promise<string> {
+    const linkedUser = await this.findIdentityUser(issuer, subject);
+    if (linkedUser) {
+      return linkedUser;
+    }
+
+    try {
+      const { rows } = await this.getPool().query<{ user_id: string }>(
+        `WITH new_user AS (INSERT INTO users DEFAULT VALUES RETURNING id)
+         INSERT INTO identities (issuer, subject, user_id)
+         SELECT $1, $2, id FROM new_user
+         RETURNING user_id`,
+        [issuer, subject],
+      );
+      const user = rows[0];
+      if (!user) {
+        throw new Error('PostgreSQL did not return the enrolled user.');
+      }
+      return user.user_id;
+    } catch (error) {
+      // A conflicting identity rolls back the new user with the rest of the statement.
+      if (
+        error instanceof DatabaseError &&
+        error.code === '23505' &&
+        error.constraint === 'identities_issuer_subject_key'
+      ) {
+        const enrolledUser = await this.findIdentityUser(issuer, subject);
+        if (enrolledUser) {
+          return enrolledUser;
+        }
+      }
+      throw error;
+    }
+  }
+
+  private async findIdentityUser(
     issuer: string,
     subject: string,
   ): Promise<string | null> {

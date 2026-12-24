@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const { Client } = require('pg');
 const request = require('supertest');
@@ -48,6 +48,60 @@ test(
       await app.close();
     }
     await assert.rejects(postgres.findWorkspaceGrant(scope), /pool.*end/i);
+  },
+);
+
+test(
+  'concurrent enrollment creates one user and identity with no workspace grants',
+  { skip: process.env.FLOWENGINE_TEST_POSTGRES !== '1' },
+  async () => {
+    const app = await createApi({ logger: false });
+    const postgres = app.get(PostgresService);
+    const database = new Client({ connectionString: process.env.DATABASE_URL });
+    const issuer = 'https://issuer.example';
+    const subject = randomUUID();
+    let userId;
+    try {
+      await app.init();
+      await database.connect();
+      const before = await database.query(
+        'SELECT count(*)::int AS count FROM users',
+      );
+      const enrolled = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          postgres.findOrEnrollIdentityUser(issuer, subject),
+        ),
+      );
+      userId = enrolled[0];
+      assert.ok(userId);
+      assert.ok(enrolled.every((id) => id === userId));
+      assert.equal(
+        await postgres.findOrEnrollIdentityUser(issuer, subject),
+        userId,
+      );
+      const after = await database.query(
+        'SELECT count(*)::int AS count FROM users',
+      );
+      assert.equal(after.rows[0].count, before.rows[0].count + 1);
+      const { rows } = await database.query(
+        `SELECT (SELECT count(*)::int FROM identities WHERE user_id = $1) AS identities,
+                (SELECT count(*)::int FROM organization_memberships WHERE user_id = $1) AS memberships,
+                (SELECT count(*)::int FROM workspace_memberships WHERE user_id = $1) AS grants`,
+        [userId],
+      );
+      assert.deepEqual(rows, [{ identities: 1, memberships: 0, grants: 0 }]);
+    } finally {
+      try {
+        if (userId) {
+          await database.query('DELETE FROM identities WHERE user_id = $1', [
+            userId,
+          ]);
+          await database.query('DELETE FROM users WHERE id = $1', [userId]);
+        }
+      } finally {
+        await Promise.all([database.end(), app.close()]);
+      }
+    }
   },
 );
 

@@ -292,6 +292,12 @@ Added an issuance service for a server-verified user. It persists the token hash
 
 ## Phase 2 · OIDC login callback
 
+**Status** · Committed and pushed in aa0e13d
+
+Added login and callback routes with a browser-bound PKCE flow. The callback verified an ID token, resolved the linked local identity by issuer and subject and issued its session. HTTP integration tests used a simulated provider and signed ID tokens. Hosted Python and [infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51534650462) passed. Live provider verification and CSRF enforcement for browser mutations are pending.
+
+## Phase 2 · First-login identity enrollment
+
 **Status** · Ready for review
 
-Added login and callback routes with a browser-bound PKCE flow. The callback verified an ID token, resolved the linked local identity by issuer and subject and issued its session. HTTP integration tests used a simulated provider and signed ID tokens. Live provider verification, identity enrollment and CSRF enforcement for browser mutations are pending.
+Added enrollment by verified issuer and subject with one atomic insert for the user and identity. A conflict reuses the winning account and rolls back the competing insert. Embedded PostgreSQL checks covered first login, repeat login, conflict rollback and the absence of tenant grants. The hosted concurrent-enrollment check is pending.
