@@ -38,9 +38,10 @@ export class PostgresService implements OnModuleDestroy {
     const { rows } = await this.getPool().query<{
       userId: string;
       role: WorkspaceRole;
-      createdAt: Date;
+      createdAt: string;
     }>(
-      `SELECT user_id AS "userId", role, created_at AS "createdAt"
+      `SELECT user_id AS "userId", role,
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
        FROM workspace_memberships
        WHERE organization_id = $1 AND workspace_id = $2
          AND ($3::timestamptz IS NULL OR (created_at, user_id) < ($3::timestamptz, $4::uuid))
@@ -64,7 +65,8 @@ export class PostgresService implements OnModuleDestroy {
   ): Promise<WorkspaceAuditEvent[]> {
     const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
       `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
-              target_id AS "targetId", request_id AS "requestId", created_at AS "createdAt"
+              target_id AS "targetId", request_id AS "requestId",
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
        FROM audit_events
        WHERE organization_id = $1 AND workspace_id = $2
          AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))

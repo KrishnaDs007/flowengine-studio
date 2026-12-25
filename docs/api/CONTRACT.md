@@ -18,7 +18,7 @@ Membership pages are newest-first, with user ID breaking timestamp ties. The def
 
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events` requires an active session and the workspace admin role. It returns 200 with `items` and `nextCursor`. Each event contains its ID, actor user ID, action, target type and ID, request ID, and creation timestamp.
 
-The default limit is 25 and the accepted range is 1 to 100. Pass the previous response's `nextCursor` as `cursor` to continue newest-first. A null cursor marks the last page. Invalid pagination returns 400.
+The default limit is 25 and the accepted range is 1 to 100. Pass the previous response's `nextCursor` as `cursor` to continue newest-first. A null cursor marks the last page. Invalid pagination returns 400. Audit and membership cursors preserve PostgreSQL timestamp precision. List responses use UTC timestamps with six fractional digits.
 
 ## Planned workflow and run routes
 

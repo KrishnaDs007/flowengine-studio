@@ -8,6 +8,23 @@ const {
   SessionIssuanceService,
 } = require('../dist/session-issuance.service.js');
 
+async function verifyCursorPrecision(list, page, id) {
+  const encode = (timestamp) =>
+    Buffer.from(`${timestamp}|${id}`).toString('base64url');
+  assert.equal(page.nextCursor, encode('2026-01-01T00:00:00.000000Z'));
+
+  // Both stored rows precede this cursor by one microsecond.
+  const exact = await list()
+    .query({ cursor: encode('2026-01-01T00:00:00.000001Z') })
+    .expect(200);
+  assert.equal(exact.body.items.length, 2);
+
+  const legacy = await list()
+    .query({ cursor: encode('2026-01-01T00:00:00.000Z') })
+    .expect(200);
+  assert.equal(legacy.body.items.length, 1);
+}
+
 test(
   'grants and revokes workspace memberships with atomic, tenant-scoped audit events',
   { skip: process.env.FLOWENGINE_TEST_POSTGRES !== '1' },
@@ -135,6 +152,11 @@ test(
         .expect(200)
         .expect('Cache-Control', 'no-store');
       assert.ok(firstMember.body.nextCursor);
+      await verifyCursorPrecision(
+        roster,
+        firstMember.body,
+        firstMember.body.items[0].userId,
+      );
       const secondMember = await roster()
         .query({ limit: 1, cursor: firstMember.body.nextCursor })
         .expect(200);
@@ -202,6 +224,7 @@ test(
         .expect('Cache-Control', 'no-store');
       assert.equal(first.body.items.length, 1);
       assert.ok(first.body.nextCursor);
+      await verifyCursorPrecision(history, first.body, first.body.items[0].id);
       const second = await history()
         .query({ limit: 1, cursor: first.body.nextCursor })
         .expect(200);
