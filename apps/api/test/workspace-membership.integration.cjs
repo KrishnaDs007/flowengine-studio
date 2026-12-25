@@ -118,6 +118,33 @@ test(
       );
       await post().send(grant).expect(409);
       await post(organization, targetCookie).send(grant).expect(403);
+      const roster = (org = organization, sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get(path(org))
+          .set('Cookie', sessionCookie);
+      await roster(organization, targetCookie).expect(403);
+      await roster(otherOrganization).expect(404);
+      await roster().query({ limit: 0 }).expect(400);
+      await roster().query({ cursor: 'invalid' }).expect(400);
+      await database.query(
+        "UPDATE workspace_memberships SET created_at = '2026-01-01T00:00:00Z' WHERE organization_id = $1 AND workspace_id = $2",
+        [organization, workspace],
+      );
+      const firstMember = await roster()
+        .query({ limit: 1 })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      assert.ok(firstMember.body.nextCursor);
+      const secondMember = await roster()
+        .query({ limit: 1, cursor: firstMember.body.nextCursor })
+        .expect(200);
+      assert.equal(secondMember.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstMember.body.items, ...secondMember.body.items].map(
+          (item) => item.userId,
+        ),
+        [admin, target].sort().reverse(),
+      );
       const history = (org = organization, sessionCookie = cookie) =>
         request(app.getHttpServer())
           .get(`${path(org).replace(/memberships$/, 'audit-events')}`)
@@ -144,6 +171,11 @@ test(
       const revoked = await remove().expect(204);
       assert.equal(await postgres.findWorkspaceGrant(targetScope), null);
       await remove().expect(404);
+      const remaining = await roster().expect(200);
+      assert.deepEqual(
+        remaining.body.items.map(({ userId, role }) => ({ userId, role })),
+        [{ userId: admin, role: 'admin' }],
+      );
 
       const expectedEvent = (action, res) => ({
         actor_user_id: admin,

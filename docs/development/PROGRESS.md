@@ -346,6 +346,12 @@ Added admin-only membership grant and revoke endpoints. The [hosted PostgreSQL t
 
 ## Phase 2 · Workspace audit history
 
+**Status** · Committed and pushed in 01578d9
+
+Added an admin-only audit history endpoint with tenant-scoped, newest-first cursor pagination. The [hosted PostgreSQL integration test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51720639601) verified stable ordering when audit events share a timestamp and passed without skips.
+
+## Phase 2 · Workspace membership listing
+
 **Status** · Ready for review
 
-Added an admin-only audit history endpoint with tenant-scoped, newest-first cursor pagination. The route uses the timestamp and event ID index for stable ordering when events share a timestamp. Hosted verification is pending.
+Added an admin-only membership list using the same bounded cursor format as audit history. The workspace-scoped query orders memberships by creation time and user ID. Hosted verification of the new endpoint and index migration is pending.

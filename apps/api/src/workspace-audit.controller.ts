@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   DefaultValuePipe,
   ForbiddenException,
@@ -9,36 +8,13 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { isUUID } from 'class-validator';
-import { PostgresService, type AuditCursor } from './postgres.service';
+import { PostgresService } from './postgres.service';
+import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 import {
   authorizedWorkspace,
   RequireWorkspacePermission,
   type WorkspaceRequest,
 } from './workspace-permission.guard';
-
-function decodeCursor(cursor: string | undefined): AuditCursor | null {
-  if (cursor === undefined) {
-    return null;
-  }
-  if (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]{82}$/.test(cursor)) {
-    throw new BadRequestException();
-  }
-
-  const [timestamp, id] = Buffer.from(cursor, 'base64url')
-    .toString('utf8')
-    .split('|');
-  const createdAt = new Date(timestamp);
-  if (
-    !Number.isFinite(createdAt.getTime()) ||
-    createdAt.toISOString() !== timestamp ||
-    !id ||
-    !isUUID(id)
-  ) {
-    throw new BadRequestException();
-  }
-  return { createdAt, id };
-}
 
 @Controller(
   'organizations/:organizationId/workspaces/:workspaceId/audit-events',
@@ -58,25 +34,12 @@ export class WorkspaceAuditController {
     if (!scope) {
       throw new ForbiddenException();
     }
-    if (limit < 1 || limit > 100) {
-      throw new BadRequestException();
-    }
-
+    const page = readWorkspacePage(limit, cursor);
     const events = await this.postgres.listWorkspaceAuditEvents(
       scope,
-      decodeCursor(cursor),
-      limit + 1,
+      page.cursor,
+      page.fetchLimit,
     );
-    const items = events.slice(0, limit);
-    const last = items.at(-1);
-    return {
-      items,
-      nextCursor:
-        last && events.length > limit
-          ? Buffer.from(`${last.createdAt.toISOString()}|${last.id}`).toString(
-              'base64url',
-            )
-          : null,
-    };
+    return makeWorkspacePage(events, limit, (event) => event.id);
   }
 }

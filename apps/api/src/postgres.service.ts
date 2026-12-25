@@ -2,12 +2,16 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import type { WorkspaceAuditEntry } from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
-import type { WorkspaceGrant, WorkspaceScope } from './workspace-permissions';
+import type { WorkspaceCursor } from './workspace-pagination';
+import type {
+  WorkspaceGrant,
+  WorkspaceRole,
+  WorkspaceScope,
+} from './workspace-permissions';
 
 export type PostgresTransaction = Pick<PoolClient, 'query'>;
-export type AuditCursor = { createdAt: Date; id: string };
 
-type WorkspaceAuditEvent = AuditCursor & {
+type WorkspaceAuditEvent = WorkspaceCursor & {
   actorUserId: string;
   action: string;
   targetType: string;
@@ -26,9 +30,36 @@ export class PostgresService implements OnModuleDestroy {
     return findWorkspaceGrant(this.getPool(), scope);
   }
 
+  async listWorkspaceMembers(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+  ) {
+    const { rows } = await this.getPool().query<{
+      userId: string;
+      role: WorkspaceRole;
+      createdAt: Date;
+    }>(
+      `SELECT user_id AS "userId", role, created_at AS "createdAt"
+       FROM workspace_memberships
+       WHERE organization_id = $1 AND workspace_id = $2
+         AND ($3::timestamptz IS NULL OR (created_at, user_id) < ($3::timestamptz, $4::uuid))
+       ORDER BY created_at DESC, user_id DESC
+       LIMIT $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+      ],
+    );
+    return rows;
+  }
+
   async listWorkspaceAuditEvents(
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
-    cursor: AuditCursor | null,
+    cursor: WorkspaceCursor | null,
     limit: number,
   ): Promise<WorkspaceAuditEvent[]> {
     const { rows } = await this.getPool().query<WorkspaceAuditEvent>(

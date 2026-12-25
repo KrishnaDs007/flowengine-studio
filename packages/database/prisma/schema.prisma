@@ -99,6 +99,7 @@ model WorkspaceMembership {
   organizationMembership OrganizationMembership @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([organizationId, workspaceId, userId])
+  @@index([organizationId, workspaceId, createdAt(sort: Desc), userId(sort: Desc)])
   @@index([organizationId, userId])
   @@map("workspace_memberships")
 }

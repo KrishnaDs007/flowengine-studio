@@ -3,20 +3,29 @@ import {
   ConflictException,
   Controller,
   Delete,
+  DefaultValuePipe,
+  ForbiddenException,
+  Get,
+  Header,
   HttpCode,
   HttpStatus,
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  ParseIntPipe,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
 import { IsIn, IsUUID } from 'class-validator';
 import type { ServerResponse } from 'node:http';
 import { DatabaseError } from 'pg';
+import { PostgresService } from './postgres.service';
 import { WorkspaceAuditWriter } from './workspace-audit-writer';
+import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 import {
+  authorizedWorkspace,
   RequireWorkspacePermission,
   type WorkspaceRequest,
 } from './workspace-permission.guard';
@@ -32,7 +41,31 @@ class GrantWorkspaceMembership {
 
 @Controller('organizations/:organizationId/workspaces/:workspaceId/memberships')
 export class WorkspaceMembershipController {
-  constructor(private readonly audit: WorkspaceAuditWriter) {}
+  constructor(
+    private readonly audit: WorkspaceAuditWriter,
+    private readonly postgres: PostgresService,
+  ) {}
+
+  @Get()
+  @RequireWorkspacePermission('manage-memberships')
+  @Header('Cache-Control', 'no-store')
+  async list(
+    @Req() request: WorkspaceRequest,
+    @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
+    @Query('cursor') cursor?: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const page = readWorkspacePage(limit, cursor);
+    const members = await this.postgres.listWorkspaceMembers(
+      scope,
+      page.cursor,
+      page.fetchLimit,
+    );
+    return makeWorkspacePage(members, limit, (member) => member.userId);
+  }
 
   @Post()
   @RequireWorkspacePermission('manage-memberships')
