@@ -21,12 +21,15 @@ import {
 import {
   canPerformWorkspaceAction,
   type WorkspaceAction,
+  type WorkspaceScope,
 } from './workspace-permissions';
 
 const workspaceAction = Symbol('workspaceAction');
+export const authorizedWorkspace = Symbol('authorizedWorkspace');
 
-type WorkspaceRequest = SessionRequest & {
+export type WorkspaceRequest = SessionRequest & {
   params: { organizationId?: string; workspaceId?: string };
+  [authorizedWorkspace]?: WorkspaceScope & { action: WorkspaceAction };
 };
 
 @Injectable()
@@ -67,6 +70,7 @@ export class WorkspacePermissionGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
+    request[authorizedWorkspace] = { ...scope, action };
     return true;
   }
 }

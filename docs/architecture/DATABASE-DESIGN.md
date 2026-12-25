@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Phase 2 includes Prisma migrations for users, external identities, sessions, organizations, workspaces and memberships. The remaining tables below describe the target schema. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
+PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit state checks and parameterized queries. Phase 2 includes Prisma migrations for users, external identities, sessions, organizations, workspaces, memberships and workspace audit events. The remaining tables below describe the target schema. SQL migrations can express composite constraints, partial indexes and lease queries that require direct SQL.
 
 The initial migration links each external identity to a user and enforces a unique issuer and subject pair. PostgreSQL generates UUIDs and timestamps. The foreign key restricts user deletion while identity rows still reference that user.
 
@@ -16,9 +16,11 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 | runs, run_steps, step_attempts | Persist graph snapshot, actor, source and status. Unique step by run and node. Separate attempts with lease expiry and fencing generation. |
 | run_events, outbox | Unique per-run sequence. Outbox rows have availability, lease, dispatch generation and retry metadata. |
 | credentials, credential_versions | Workspace scope, encrypted payload and wrapped key metadata. Keep secret values out of graphs. |
-| audits, usage counters | Tenant-scoped append-only audit metadata and atomic quota counters. |
+| audit_events, usage counters | Tenant-scoped audit metadata and atomic quota counters. |
 
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
+
+Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API writer can commit a scoped mutation and its audit event in one transaction. Production mutation handlers, audit reads and retention controls are planned.
 
 The API grant lookup binds organization, workspace and authenticated user IDs as query parameters and matches them against the membership primary key. A missing row returns no grant for that scope. The API's PostgreSQL provider supplies the executor from a shared pool. Callers must supply server-resolved scope. Route enforcement is planned.
 

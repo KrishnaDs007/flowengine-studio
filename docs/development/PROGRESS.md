@@ -316,6 +316,24 @@ Added a protected logout endpoint that revokes the current session before expiri
 
 ## Phase 2 · Session rotation after login
 
+**Status** · Committed and pushed in 54b77a8
+
+Added atomic rotation of the previous browser session after verified login. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51553124924) passed the live rotation check for account switching, scope and rollback when replacement issuance fails. Hosted Python checks also passed.
+
+## Phase 2 · Workspace audit persistence
+
+**Status** · Committed and pushed in b52517b
+
+Added a workspace-scoped audit events table with actor, action, target and request correlation metadata. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51554000941) applied the migration and passed the audit SQL checks for scope and record retention after membership removal.
+
+## Phase 2 · API workspace audit writer
+
+**Status** · Committed and pushed in bd509b6
+
+Added an injectable writer that binds the authorized workspace, actor, permitted action and server request ID in a parameterized PostgreSQL insert. The [hosted infrastructure workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51558288034) passed the writer HTTP tests for metadata, scope and permission. Hosted Python checks also passed.
+
+## Phase 2 · Transactional workspace audit logging
+
 **Status** · Ready for review
 
-Added atomic rotation of the previous browser session after verified login. HTTP tests verified the callback passes the previous token only after verification. Embedded PostgreSQL verified account switching, scope and rollback when replacement issuance fails. Hosted rotation verification is pending.
+Added a transaction path that commits a workspace mutation and its audit event together. Embedded PostgreSQL checks verified successful membership grants and rollback on both mutation and audit failures. The hosted rotation and audit writer checks remain available, and the new live transaction check is pending. Production workspace mutation handlers and audit reads are planned.
