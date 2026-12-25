@@ -352,6 +352,12 @@ Added an admin-only audit history endpoint with tenant-scoped, newest-first curs
 
 ## Phase 2 · Workspace membership listing
 
+**Status** · Committed and pushed in c91807f and 3f0280c
+
+Added an admin-only membership list using the same bounded cursor format as audit history. The workspace-scoped query orders memberships by creation time and user ID. Both lists now use PostgreSQL timestamp text to preserve microseconds in cursors and accept previously issued millisecond cursors. The [hosted PostgreSQL run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51721679936) applied the roster index migration and passed both pagination checks, including one-microsecond cursor boundaries.
+
+## Phase 2 · Current session endpoint
+
 **Status** · Ready for review
 
-Added an admin-only membership list using the same bounded cursor format as audit history. The workspace-scoped query orders memberships by creation time and user ID. Hosted verification of the new endpoint and index migration is pending.
+Added an authenticated session status endpoint that returns only the current user ID with caching disabled. HTTP tests covered the active session, unauthenticated requests and rejection of a revoked cookie.

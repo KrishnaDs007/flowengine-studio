@@ -26,6 +26,24 @@ after(async () => {
   await app?.close();
 });
 
+test('reports only the current authenticated user and disables caching', async (t) => {
+  const lookup = t.mock.method(
+    app.get(PostgresService),
+    'findActiveSessionUser',
+    async (hash) => (hash === tokenHash ? userId : null),
+  );
+  const session = () =>
+    request(app.getHttpServer()).get('/api/v1/auth/session');
+  await session().set('X-User-Id', userId).expect(401);
+  assert.equal(lookup.mock.callCount(), 0);
+  await session()
+    .set('Cookie', cookie)
+    .set('X-User-Id', 'untrusted')
+    .expect('Cache-Control', 'no-store')
+    .expect(200, { userId });
+  assert.deepEqual(lookup.mock.calls[0].arguments, [tokenHash]);
+});
+
 test('revokes only the authenticated session and expires its cookie', async (t) => {
   const postgres = app.get(PostgresService);
   let active = true;
@@ -56,6 +74,10 @@ test('revokes only the authenticated session and expires its cookie', async (t) 
     .set('Cookie', cookie)
     .expect(401);
   assert.equal(revoke.mock.callCount(), 1);
+  await request(app.getHttpServer())
+    .get('/api/v1/auth/session')
+    .set('Cookie', cookie)
+    .expect(401);
 });
 
 test('blocks unauthenticated and cross-origin logout before revocation', async (t) => {

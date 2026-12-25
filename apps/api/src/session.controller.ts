@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   Header,
   HttpCode,
   HttpStatus,
@@ -20,6 +21,17 @@ import { sessionCookieAttributes, sessionCookieName } from './session-token';
 @Controller('auth')
 export class SessionController {
   constructor(private readonly postgres: PostgresService) {}
+
+  @Get('session')
+  @RequireSession()
+  @Header('Cache-Control', 'no-store')
+  getSession(@Req() request: SessionRequest) {
+    const session = request[authenticatedSession];
+    if (!session) {
+      throw new UnauthorizedException();
+    }
+    return { userId: session.userId };
+  }
 
   @Post('logout')
   @RequireSession()
