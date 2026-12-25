@@ -20,7 +20,7 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 
-Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API commits each workspace membership grant or revocation with its audit event in one transaction. Audit reads and retention controls are planned.
+Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API commits each workspace membership grant or revocation with its audit event in one transaction. Audit reads require workspace admin permission and filter by both organization and workspace in PostgreSQL. Retention controls are planned.
 
 The API grant lookup binds organization, workspace and authenticated user IDs as query parameters and matches them against the membership primary key. A missing row returns no grant for that scope. The API's PostgreSQL provider supplies the executor from a shared pool. Callers must supply server-resolved scope. Route enforcement is planned.
 

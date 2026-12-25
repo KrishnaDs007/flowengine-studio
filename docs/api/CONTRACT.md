@@ -11,6 +11,12 @@ Both routes require an active session, the trusted browser origin and the worksp
 
 An existing grant returns 409 on POST. A missing organization membership on POST or missing workspace grant on DELETE returns 404. A workspace outside the actor's visible scope returns 404.
 
+## Workspace audit history
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events` requires an active session and the workspace admin role. It returns 200 with `items` and `nextCursor`. Each event contains its ID, actor user ID, action, target type and ID, request ID, and creation timestamp.
+
+The default limit is 25 and the accepted range is 1 to 100. Pass the previous response's `nextCursor` as `cursor` to continue newest-first. A null cursor marks the last page. Invalid pagination returns 400.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

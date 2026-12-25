@@ -340,6 +340,12 @@ Added a transaction path that commits a workspace mutation and its audit event t
 
 ## Phase 2 · Audited workspace membership routes
 
+**Status** · Committed and pushed in 3f84b85
+
+Added admin-only membership grant and revoke endpoints. The [hosted PostgreSQL test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51720158802) covered grants, revocations, cross-tenant and role denial, duplicate grants, and rollback if either route cannot write its audit event.
+
+## Phase 2 · Workspace audit history
+
 **Status** · Ready for review
 
-Added admin-only membership grant and revoke endpoints. The routes use the authorized workspace scope and commit each change with its audit record. An HTTP test against embedded PostgreSQL covered grants, revocations, cross-tenant and role denial, duplicate grants, and rollback if either route cannot write its audit event. Hosted verification of the new routes is pending.
+Added an admin-only audit history endpoint with tenant-scoped, newest-first cursor pagination. The route uses the timestamp and event ID index for stable ordering when events share a timestamp. Hosted verification is pending.

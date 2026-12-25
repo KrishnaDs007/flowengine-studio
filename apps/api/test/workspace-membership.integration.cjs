@@ -118,6 +118,12 @@ test(
       );
       await post().send(grant).expect(409);
       await post(organization, targetCookie).send(grant).expect(403);
+      const history = (org = organization, sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get(`${path(org).replace(/memberships$/, 'audit-events')}`)
+          .set('Cookie', sessionCookie);
+      await history(organization, targetCookie).expect(403);
+      await history(otherOrganization).expect(404);
       await remove(otherOrganization).expect(404);
       const failedRevocationAudit = t.mock.method(
         postgres,
@@ -153,6 +159,32 @@ test(
           expectedEvent('membership.revoked', revoked),
         ],
       );
+
+      await database.query(
+        "UPDATE audit_events SET created_at = '2026-01-01T00:00:00Z' WHERE organization_id = $1 AND workspace_id = $2",
+        [organization, workspace],
+      );
+      const first = await history()
+        .query({ limit: 1 })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      assert.equal(first.body.items.length, 1);
+      assert.ok(first.body.nextCursor);
+      const second = await history()
+        .query({ limit: 1, cursor: first.body.nextCursor })
+        .expect(200);
+      assert.equal(second.body.items.length, 1);
+      assert.equal(second.body.nextCursor, null);
+      assert.ok(first.body.items[0].id > second.body.items[0].id);
+      assert.deepEqual(
+        [first.body.items[0].requestId, second.body.items[0].requestId].sort(),
+        [
+          granted.headers['x-request-id'],
+          revoked.headers['x-request-id'],
+        ].sort(),
+      );
+      await history().query({ cursor: 'invalid' }).expect(400);
+      await history().query({ limit: 101 }).expect(400);
     } finally {
       try {
         if (workspace) {

@@ -5,6 +5,15 @@ import { findWorkspaceGrant } from './workspace-grants';
 import type { WorkspaceGrant, WorkspaceScope } from './workspace-permissions';
 
 export type PostgresTransaction = Pick<PoolClient, 'query'>;
+export type AuditCursor = { createdAt: Date; id: string };
+
+type WorkspaceAuditEvent = AuditCursor & {
+  actorUserId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  requestId: string;
+};
 
 @Injectable()
 export class PostgresService implements OnModuleDestroy {
@@ -15,6 +24,30 @@ export class PostgresService implements OnModuleDestroy {
     scope: WorkspaceScope,
   ): Promise<WorkspaceGrant | null> {
     return findWorkspaceGrant(this.getPool(), scope);
+  }
+
+  async listWorkspaceAuditEvents(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    cursor: AuditCursor | null,
+    limit: number,
+  ): Promise<WorkspaceAuditEvent[]> {
+    const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
+      `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
+              target_id AS "targetId", request_id AS "requestId", created_at AS "createdAt"
+       FROM audit_events
+       WHERE organization_id = $1 AND workspace_id = $2
+         AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+       ORDER BY created_at DESC, id DESC
+       LIMIT $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+      ],
+    );
+    return rows;
   }
 
   async appendWorkspaceAuditEvent(
