@@ -18,9 +18,11 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 | credentials, credential_versions | Workspace scope, encrypted payload and wrapped key metadata. Keep secret values out of graphs. |
 | audit_events, usage counters | Tenant-scoped audit metadata and atomic quota counters. |
 
-Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
+Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. The admin membership list uses organization and workspace predicates and an index ordered by membership creation time and user ID. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 
-Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API writer can commit a scoped mutation and its audit event in one transaction. Production mutation handlers, audit reads and retention controls are planned.
+Workspace discovery starts from the authenticated user's workspace memberships and joins workspaces using both tenant identifiers. Its index is ordered by user ID, grant time and workspace ID for bounded cursor queries. Workspace details use the same membership-scoped query with a workspace ID filter.
+
+Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API commits each workspace membership grant or revocation with its audit event in one transaction. Audit reads require workspace admin permission and filter by both organization and workspace in PostgreSQL. Retention controls are planned.
 
 The API grant lookup binds organization, workspace and authenticated user IDs as query parameters and matches them against the membership primary key. A missing row returns no grant for that scope. The API's PostgreSQL provider supplies the executor from a shared pool. Callers must supply server-resolved scope. Route enforcement is planned.
 

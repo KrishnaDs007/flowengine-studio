@@ -1,6 +1,34 @@
 # Initial REST and SSE contract
 
-This contract design precedes implementation and generated OpenAPI.
+## Workspace discovery
+
+`GET /api/v1/workspaces` requires an active session. It returns 200 with `items` and `nextCursor`. Each item contains the workspace and organization IDs and names, the caller's workspace role, and `createdAt` for the membership grant. Only current grants for the authenticated user are included.
+
+The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` for the next page. Workspaces are ordered by grant time and workspace ID, newest first. Invalid pagination returns 400.
+
+`GET /api/v1/workspaces/{workspaceId}` returns the same workspace fields and the caller's current role for a single workspace. It requires an active session, returns 400 for a malformed ID, and returns 404 for a workspace the caller cannot access.
+
+## Workspace membership
+
+Membership routes require an active session and the workspace admin role. Mutations also require the trusted browser origin. The target of a grant must already belong to the workspace's organization. Each successful change commits with its audit event.
+
+| Method and path | Input and success |
+| --- | --- |
+| GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | Optional `limit` and `cursor`. Returns 200 with `items` and `nextCursor`. Each item contains `userId`, `role` and `createdAt`. |
+| POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | JSON with `userId` and a `role` of `admin`, `editor` or `operator`. Returns 201 with `userId` and `role`. |
+| DELETE /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships/{userId} | Returns 204 after removing the workspace grant. |
+
+An existing grant returns 409 on POST. A missing organization membership on POST or missing workspace grant on DELETE returns 404. A workspace outside the actor's visible scope returns 404.
+
+Membership pages are newest-first, with user ID breaking timestamp ties. The default limit is 25 and the accepted range is 1 to 100. A null cursor marks the last page. Invalid pagination returns 400.
+
+## Workspace audit history
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events` requires an active session and the workspace admin role. It returns 200 with `items` and `nextCursor`. Each event contains its ID, actor user ID, action, target type and ID, request ID, and creation timestamp.
+
+The default limit is 25 and the accepted range is 1 to 100. Pass the previous response's `nextCursor` as `cursor` to continue newest-first. A null cursor marks the last page. Invalid pagination returns 400. Audit and membership cursors preserve PostgreSQL timestamp precision. List responses use UTC timestamps with six fractional digits.
+
+## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |

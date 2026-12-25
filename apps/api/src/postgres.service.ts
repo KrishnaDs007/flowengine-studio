@@ -2,9 +2,40 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import type { WorkspaceAuditEntry } from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
-import type { WorkspaceGrant, WorkspaceScope } from './workspace-permissions';
+import type { WorkspaceCursor } from './workspace-pagination';
+import type {
+  WorkspaceGrant,
+  WorkspaceRole,
+  WorkspaceScope,
+} from './workspace-permissions';
 
 export type PostgresTransaction = Pick<PoolClient, 'query'>;
+
+type WorkspaceAuditEvent = WorkspaceCursor & {
+  actorUserId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  requestId: string;
+};
+
+type UserWorkspace = {
+  organizationId: string;
+  organizationName: string;
+  workspaceId: string;
+  workspaceName: string;
+  role: WorkspaceRole;
+  createdAt: string;
+};
+
+const userWorkspaceQuery = `SELECT membership.organization_id AS "organizationId", org.name AS "organizationName",
+       membership.workspace_id AS "workspaceId", workspace.name AS "workspaceName",
+       membership.role, to_char(membership.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+FROM workspace_memberships AS membership
+JOIN workspaces AS workspace
+  ON workspace.organization_id = membership.organization_id AND workspace.id = membership.workspace_id
+JOIN organizations AS org ON org.id = membership.organization_id
+WHERE membership.user_id = $1`;
 
 @Injectable()
 export class PostgresService implements OnModuleDestroy {
@@ -15,6 +46,85 @@ export class PostgresService implements OnModuleDestroy {
     scope: WorkspaceScope,
   ): Promise<WorkspaceGrant | null> {
     return findWorkspaceGrant(this.getPool(), scope);
+  }
+
+  async listUserWorkspaces(
+    userId: string,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+  ) {
+    const { rows } = await this.getPool().query<UserWorkspace>(
+      `${userWorkspaceQuery}
+         AND ($2::timestamptz IS NULL OR (membership.created_at, membership.workspace_id) < ($2::timestamptz, $3::uuid))
+       ORDER BY membership.created_at DESC, membership.workspace_id DESC
+       LIMIT $4`,
+      [userId, cursor?.createdAt ?? null, cursor?.id ?? null, limit],
+    );
+    return rows;
+  }
+
+  async findUserWorkspace(
+    userId: string,
+    workspaceId: string,
+  ): Promise<UserWorkspace | null> {
+    const { rows } = await this.getPool().query<UserWorkspace>(
+      `${userWorkspaceQuery} AND membership.workspace_id = $2`,
+      [userId, workspaceId],
+    );
+    return rows[0] ?? null;
+  }
+
+  async listWorkspaceMembers(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+  ) {
+    const { rows } = await this.getPool().query<{
+      userId: string;
+      role: WorkspaceRole;
+      createdAt: string;
+    }>(
+      `SELECT user_id AS "userId", role,
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+       FROM workspace_memberships
+       WHERE organization_id = $1 AND workspace_id = $2
+         AND ($3::timestamptz IS NULL OR (created_at, user_id) < ($3::timestamptz, $4::uuid))
+       ORDER BY created_at DESC, user_id DESC
+       LIMIT $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+      ],
+    );
+    return rows;
+  }
+
+  async listWorkspaceAuditEvents(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+  ): Promise<WorkspaceAuditEvent[]> {
+    const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
+      `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
+              target_id AS "targetId", request_id AS "requestId",
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+       FROM audit_events
+       WHERE organization_id = $1 AND workspace_id = $2
+         AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+       ORDER BY created_at DESC, id DESC
+       LIMIT $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+      ],
+    );
+    return rows;
   }
 
   async appendWorkspaceAuditEvent(

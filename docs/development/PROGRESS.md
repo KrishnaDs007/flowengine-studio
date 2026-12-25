@@ -334,6 +334,42 @@ Added an injectable writer that binds the authorized workspace, actor, permitted
 
 ## Phase 2 · Transactional workspace audit logging
 
+**Status** · Committed and pushed in b6b7f36 and d6b896e
+
+Added a transaction path that commits a workspace mutation and its audit event together. The live transaction test passed. The first run exposed interference between two test files sharing PostgreSQL. Running the files sequentially fixed that interference while preserving concurrent requests inside the enrollment test. The [hosted rerun](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51590764964) passed every check.
+
+## Phase 2 · Audited workspace membership routes
+
+**Status** · Committed and pushed in 3f84b85
+
+Added admin-only membership grant and revoke endpoints. The [hosted PostgreSQL test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51720158802) covered grants, revocations, cross-tenant and role denial, duplicate grants, and rollback if either route cannot write its audit event.
+
+## Phase 2 · Workspace audit history
+
+**Status** · Committed and pushed in 01578d9
+
+Added an admin-only audit history endpoint with tenant-scoped, newest-first cursor pagination. The [hosted PostgreSQL integration test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51720639601) verified stable ordering when audit events share a timestamp and passed without skips.
+
+## Phase 2 · Workspace membership listing
+
+**Status** · Committed and pushed in c91807f and 3f0280c
+
+Added an admin-only membership list using the same bounded cursor format as audit history. The workspace-scoped query orders memberships by creation time and user ID. Both lists now use PostgreSQL timestamp text to preserve microseconds in cursors and accept previously issued millisecond cursors. The [hosted PostgreSQL run](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51721679936) applied the roster index migration and passed both pagination checks, including one-microsecond cursor boundaries.
+
+## Phase 2 · Current session endpoint
+
+**Status** · Committed and pushed in a0cdb2d
+
+Added an authenticated session status endpoint that returns only the current user ID with caching disabled. The [hosted infrastructure workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51722376945) passed the session endpoint tests and live PostgreSQL checks with no skips.
+
+## Phase 2 · Workspace discovery
+
+**Status** · Committed and pushed in 7b8d84b
+
+Added a paginated workspace list for the authenticated user's current memberships and an index for the lookup. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51722781620) applied the index migration and passed the discovery integration checks with zero skips.
+
+## Phase 2 · Workspace details
+
 **Status** · Ready for review
 
-Added a transaction path that commits a workspace mutation and its audit event together. Embedded PostgreSQL checks verified successful membership grants and rollback on both mutation and audit failures. The hosted rotation and audit writer checks remain available, and the new live transaction check is pending. Production workspace mutation handlers and audit reads are planned.
+Added workspace details scoped to the authenticated user's current grant. The HTTP test against embedded PostgreSQL covered valid access, invalid IDs, missing sessions, cross-tenant denial and access removal after revocation. Hosted verification is pending.

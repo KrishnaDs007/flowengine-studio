@@ -1,4 +1,5 @@
-export type WorkspaceRole = 'admin' | 'editor' | 'operator';
+export const workspaceRoles = ['admin', 'editor', 'operator'] as const;
+export type WorkspaceRole = (typeof workspaceRoles)[number];
 
 export type WorkspaceAction =
   | 'manage-memberships'
