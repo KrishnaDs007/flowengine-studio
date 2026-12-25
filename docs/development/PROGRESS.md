@@ -358,6 +358,12 @@ Added an admin-only membership list using the same bounded cursor format as audi
 
 ## Phase 2 · Current session endpoint
 
+**Status** · Committed and pushed in a0cdb2d
+
+Added an authenticated session status endpoint that returns only the current user ID with caching disabled. The [hosted infrastructure workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51722376945) passed the session endpoint tests and live PostgreSQL checks with no skips.
+
+## Phase 2 · Workspace discovery
+
 **Status** · Ready for review
 
-Added an authenticated session status endpoint that returns only the current user ID with caching disabled. HTTP tests covered the active session, unauthenticated requests and rejection of a revoked cookie.
+Added a paginated workspace list for the authenticated user's current memberships and an index for the lookup. The HTTP test against embedded PostgreSQL covered workspace discovery across organizations, empty results for users without grants and removal after revocation. Hosted verification of the new endpoint and migration is pending.

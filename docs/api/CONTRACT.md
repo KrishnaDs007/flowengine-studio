@@ -1,5 +1,11 @@
 # Initial REST and SSE contract
 
+## Workspace discovery
+
+`GET /api/v1/workspaces` requires an active session. It returns 200 with `items` and `nextCursor`. Each item contains the workspace and organization IDs and names, the caller's workspace role, and `createdAt` for the membership grant. Only current grants for the authenticated user are included.
+
+The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` for the next page. Workspaces are ordered by grant time and workspace ID, newest first. Invalid pagination returns 400.
+
 ## Workspace membership
 
 Membership routes require an active session and the workspace admin role. Mutations also require the trusted browser origin. The target of a grant must already belong to the workspace's organization. Each successful change commits with its audit event.

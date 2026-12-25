@@ -30,6 +30,35 @@ export class PostgresService implements OnModuleDestroy {
     return findWorkspaceGrant(this.getPool(), scope);
   }
 
+  async listUserWorkspaces(
+    userId: string,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+  ) {
+    const { rows } = await this.getPool().query<{
+      organizationId: string;
+      organizationName: string;
+      workspaceId: string;
+      workspaceName: string;
+      role: WorkspaceRole;
+      createdAt: string;
+    }>(
+      `SELECT membership.organization_id AS "organizationId", org.name AS "organizationName",
+              membership.workspace_id AS "workspaceId", workspace.name AS "workspaceName",
+              membership.role, to_char(membership.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+       FROM workspace_memberships AS membership
+       JOIN workspaces AS workspace
+         ON workspace.organization_id = membership.organization_id AND workspace.id = membership.workspace_id
+       JOIN organizations AS org ON org.id = membership.organization_id
+       WHERE membership.user_id = $1
+         AND ($2::timestamptz IS NULL OR (membership.created_at, membership.workspace_id) < ($2::timestamptz, $3::uuid))
+       ORDER BY membership.created_at DESC, membership.workspace_id DESC
+       LIMIT $4`,
+      [userId, cursor?.createdAt ?? null, cursor?.id ?? null, limit],
+    );
+    return rows;
+  }
+
   async listWorkspaceMembers(
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     cursor: WorkspaceCursor | null,

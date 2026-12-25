@@ -37,6 +37,7 @@ test(
     const users = [];
     const organizations = [];
     let workspace;
+    let otherWorkspace;
 
     try {
       await app.init();
@@ -62,13 +63,17 @@ test(
         "INSERT INTO workspaces (organization_id, name) VALUES ($1, 'Membership fixture') RETURNING id",
         [organization],
       );
+      otherWorkspace = await id(
+        "INSERT INTO workspaces (organization_id, name) VALUES ($1, 'Second workspace') RETURNING id",
+        [otherOrganization],
+      );
       await database.query(
-        'INSERT INTO organization_memberships (organization_id, user_id) VALUES ($1, $2), ($1, $3), ($4, $5)',
+        'INSERT INTO organization_memberships (organization_id, user_id) VALUES ($1, $2), ($1, $3), ($4, $5), ($4, $2)',
         [organization, admin, target, otherOrganization, outsider],
       );
       await database.query(
-        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'admin')",
-        [organization, workspace, admin],
+        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'admin'), ($4, $5, $3, 'operator')",
+        [organization, workspace, admin, otherOrganization, otherWorkspace],
       );
       const session = app.get(SessionIssuanceService);
       const cookie = (await session.issueForVerifiedUser(admin)).split(';')[0];
@@ -88,6 +93,30 @@ test(
           .set('Origin', origin)
           .set('Cookie', cookie);
       const grant = { userId: target, role: 'editor' };
+      const discovery = (sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get('/api/v1/workspaces')
+          .set('Cookie', sessionCookie);
+      await request(app.getHttpServer()).get('/api/v1/workspaces').expect(401);
+      await discovery(targetCookie).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
+      const firstWorkspace = await discovery()
+        .query({ limit: 1 })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      assert.ok(firstWorkspace.body.nextCursor);
+      const secondWorkspace = await discovery()
+        .query({ limit: 1, cursor: firstWorkspace.body.nextCursor })
+        .expect(200);
+      assert.equal(secondWorkspace.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstWorkspace.body.items, ...secondWorkspace.body.items].map(
+          (item) => item.workspaceId,
+        ),
+        [workspace, otherWorkspace].sort().reverse(),
+      );
       const postgres = app.get(PostgresService);
       const events = async () =>
         (
@@ -129,6 +158,16 @@ test(
       assert.deepEqual(await events(), []);
 
       const granted = await post().send(grant).expect(201, grant);
+      const visible = await discovery(targetCookie)
+        .set('X-User-Id', admin)
+        .expect(200);
+      assert.deepEqual(
+        visible.body.items.map(({ workspaceId, role }) => ({
+          workspaceId,
+          role,
+        })),
+        [{ workspaceId: workspace, role: 'editor' }],
+      );
       assert.equal(
         (await postgres.findWorkspaceGrant(targetScope)).role,
         'editor',
@@ -191,6 +230,10 @@ test(
         'editor',
       );
       const revoked = await remove().expect(204);
+      await discovery(targetCookie).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
       assert.equal(await postgres.findWorkspaceGrant(targetScope), null);
       await remove().expect(404);
       const remaining = await roster().expect(200);
@@ -242,18 +285,20 @@ test(
       await history().query({ limit: 101 }).expect(400);
     } finally {
       try {
-        if (workspace) {
+        const workspaces = [workspace, otherWorkspace].filter(Boolean);
+        if (workspaces.length) {
           await database.query(
-            'DELETE FROM audit_events WHERE workspace_id = $1',
-            [workspace],
+            'DELETE FROM audit_events WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
           );
           await database.query(
-            'DELETE FROM workspace_memberships WHERE workspace_id = $1',
-            [workspace],
+            'DELETE FROM workspace_memberships WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
           );
-          await database.query('DELETE FROM workspaces WHERE id = $1', [
-            workspace,
-          ]);
+          await database.query(
+            'DELETE FROM workspaces WHERE id = ANY($1::uuid[])',
+            [workspaces],
+          );
         }
         if (organizations.length) {
           await database.query(

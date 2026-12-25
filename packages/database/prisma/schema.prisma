@@ -100,6 +100,7 @@ model WorkspaceMembership {
 
   @@id([organizationId, workspaceId, userId])
   @@index([organizationId, workspaceId, createdAt(sort: Desc), userId(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc), workspaceId(sort: Desc)], map: "workspace_memberships_user_created_workspace_idx")
   @@index([organizationId, userId])
   @@map("workspace_memberships")
 }
