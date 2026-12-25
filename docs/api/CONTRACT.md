@@ -6,6 +6,8 @@
 
 The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` for the next page. Workspaces are ordered by grant time and workspace ID, newest first. Invalid pagination returns 400.
 
+`GET /api/v1/workspaces/{workspaceId}` returns the same workspace fields and the caller's current role for a single workspace. It requires an active session, returns 400 for a malformed ID, and returns 404 for a workspace the caller cannot access.
+
 ## Workspace membership
 
 Membership routes require an active session and the workspace admin role. Mutations also require the trusted browser origin. The target of a grant must already belong to the workspace's organization. Each successful change commits with its audit event.

@@ -3,7 +3,10 @@ import {
   DefaultValuePipe,
   Get,
   Header,
+  NotFoundException,
+  Param,
   ParseIntPipe,
+  ParseUUIDPipe,
   Query,
   Req,
   UnauthorizedException,
@@ -19,6 +22,28 @@ import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 @Controller('workspaces')
 export class WorkspaceDiscoveryController {
   constructor(private readonly postgres: PostgresService) {}
+
+  @Get(':workspaceId')
+  @RequireSession()
+  @Header('Cache-Control', 'no-store')
+  async get(
+    @Req() request: SessionRequest,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+  ) {
+    const session = request[authenticatedSession];
+    if (!session) {
+      throw new UnauthorizedException();
+    }
+
+    const workspace = await this.postgres.findUserWorkspace(
+      session.userId,
+      workspaceId,
+    );
+    if (!workspace) {
+      throw new NotFoundException();
+    }
+    return workspace;
+  }
 
   @Get()
   @RequireSession()

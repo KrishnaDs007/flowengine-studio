@@ -97,6 +97,16 @@ test(
         request(app.getHttpServer())
           .get('/api/v1/workspaces')
           .set('Cookie', sessionCookie);
+      const details = (id, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(`/api/v1/workspaces/${id}`)
+          .set('Cookie', sessionCookie);
+      await request(app.getHttpServer())
+        .get(`/api/v1/workspaces/${workspace}`)
+        .expect(401);
+      await details('invalid').expect(400);
+      await details(workspace).expect(404);
+      await details(otherWorkspace, cookie).expect(200);
       await request(app.getHttpServer()).get('/api/v1/workspaces').expect(401);
       await discovery(targetCookie).expect(200, {
         items: [],
@@ -161,6 +171,10 @@ test(
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
+      await details(workspace)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, visible.body.items[0]);
+      await details(otherWorkspace).set('X-User-Id', admin).expect(404);
       assert.deepEqual(
         visible.body.items.map(({ workspaceId, role }) => ({
           workspaceId,
@@ -230,6 +244,7 @@ test(
         'editor',
       );
       const revoked = await remove().expect(204);
+      await details(workspace).expect(404);
       await discovery(targetCookie).expect(200, {
         items: [],
         nextCursor: null,

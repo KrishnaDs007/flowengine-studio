@@ -364,6 +364,12 @@ Added an authenticated session status endpoint that returns only the current use
 
 ## Phase 2 · Workspace discovery
 
+**Status** · Committed and pushed in 7b8d84b
+
+Added a paginated workspace list for the authenticated user's current memberships and an index for the lookup. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51722781620) applied the index migration and passed the discovery integration checks with zero skips.
+
+## Phase 2 · Workspace details
+
 **Status** · Ready for review
 
-Added a paginated workspace list for the authenticated user's current memberships and an index for the lookup. The HTTP test against embedded PostgreSQL covered workspace discovery across organizations, empty results for users without grants and removal after revocation. Hosted verification of the new endpoint and migration is pending.
+Added workspace details scoped to the authenticated user's current grant. The HTTP test against embedded PostgreSQL covered valid access, invalid IDs, missing sessions, cross-tenant denial and access removal after revocation. Hosted verification is pending.
