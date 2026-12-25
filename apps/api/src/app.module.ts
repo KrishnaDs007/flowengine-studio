@@ -3,10 +3,10 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { HealthController } from './health.controller';
 import { HttpErrorFilter } from './http-error.filter';
 import { SessionModule } from './session.module';
-import { WorkspaceAuditModule } from './workspace-audit.module';
+import { WorkspaceMembershipModule } from './workspace-membership.module';
 
 @Module({
-  imports: [SessionModule, WorkspaceAuditModule],
+  imports: [SessionModule, WorkspaceMembershipModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },

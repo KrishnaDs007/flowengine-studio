@@ -1,6 +1,17 @@
 # Initial REST and SSE contract
 
-This contract design precedes implementation and generated OpenAPI.
+## Workspace membership
+
+Both routes require an active session, the trusted browser origin and the workspace admin role. The target user must already belong to the workspace's organization. Each successful change commits with its audit event.
+
+| Method and path | Input and success |
+| --- | --- |
+| POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | JSON with `userId` and a `role` of `admin`, `editor` or `operator`. Returns 201 with `userId` and `role`. |
+| DELETE /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships/{userId} | Returns 204 after removing the workspace grant. |
+
+An existing grant returns 409 on POST. A missing organization membership on POST or missing workspace grant on DELETE returns 404. A workspace outside the actor's visible scope returns 404.
+
+## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |

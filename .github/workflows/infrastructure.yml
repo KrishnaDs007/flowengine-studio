@@ -79,7 +79,8 @@ jobs:
             < packages/database/test/audit.integration.sql
           pnpm --filter @flowengine/api run build
           FLOWENGINE_TEST_POSTGRES=1 node --test --test-concurrency=1 \
-            apps/api/test/postgres.integration.cjs apps/api/test/workspace-audit.integration.cjs
+            apps/api/test/postgres.integration.cjs apps/api/test/workspace-audit.integration.cjs \
+            apps/api/test/workspace-membership.integration.cjs
 
           node apps/worker/dist/main.js >"$worker_log" 2>&1 &
           worker_pid=$!

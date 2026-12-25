@@ -334,6 +334,12 @@ Added an injectable writer that binds the authorized workspace, actor, permitted
 
 ## Phase 2 · Transactional workspace audit logging
 
+**Status** · Committed and pushed in b6b7f36 and d6b896e
+
+Added a transaction path that commits a workspace mutation and its audit event together. The live transaction test passed. The first run exposed interference between two test files sharing PostgreSQL. Running the files sequentially fixed that interference while preserving concurrent requests inside the enrollment test. The [hosted rerun](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51590764964) passed every check.
+
+## Phase 2 · Audited workspace membership routes
+
 **Status** · Ready for review
 
-Added a transaction path that commits a workspace mutation and its audit event together. Embedded PostgreSQL checks verified successful membership grants and rollback on both mutation and audit failures. The hosted rotation and audit writer checks remain available, and the new live transaction check is pending. Production workspace mutation handlers and audit reads are planned.
+Added admin-only membership grant and revoke endpoints. The routes use the authorized workspace scope and commit each change with its audit record. An HTTP test against embedded PostgreSQL covered grants, revocations, cross-tenant and role denial, duplicate grants, and rollback if either route cannot write its audit event. Hosted verification of the new routes is pending.
