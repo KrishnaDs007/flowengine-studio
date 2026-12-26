@@ -49,6 +49,8 @@ Use `from` (inclusive) and `before` (exclusive) to restrict the event creation t
 
 Use `targetId` to find events for the UUID of the affected record, such as the user whose workspace role changed. It combines with the other filters. A valid target ID with no matching events returns an empty page. Malformed or repeated target IDs return 400.
 
+Use `targetType` to filter by the kind of record affected. Supported values are `user`, `credential`, and `workflow`. It can be used with `targetId` and the other filters. Unknown or repeated target types return 400.
+
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events/{eventId}` returns one event with the same fields as a list item. It requires the workspace admin role, disables caching, and returns 404 when the event does not exist in the authorized workspace. A malformed event ID returns 400.
 
 Audit event responses include `previousRole` and `newRole`. New membership role-change events populate both fields. Earlier role-change events and other actions return null for both.

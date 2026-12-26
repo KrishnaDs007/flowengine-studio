@@ -448,6 +448,12 @@ Added optional inclusive start and exclusive end timestamps to audit history. [H
 
 ## Phase 2 · Audit target filtering
 
+**Status** · Committed and pushed in af87355
+
+Added an audit target UUID filter with a tenant-scoped index. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51972815915) applied the index migration and passed live target filtering and cursor pagination with zero skips.
+
+## Phase 2 · Audit target type filtering
+
 **Status** · Ready for review
 
-Added an audit target UUID filter with a tenant-scoped index that supports cursor ordering. Hosted verification is pending.
+Added an audit target type filter based on the target types defined by the audit writer. Hosted verification is pending.

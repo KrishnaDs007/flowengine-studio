@@ -669,7 +669,11 @@ test(
       assert.ok(
         !forTarget.body.items.some((event) => event.id === actorEventId),
       );
-      const filters = { targetId: target, actorUserId: admin };
+      const filters = {
+        targetId: target,
+        actorUserId: admin,
+        targetType: 'user',
+      };
       const firstTargetPage = await actorHistory()
         .query({ ...filters, limit: 1 })
         .expect(200);
@@ -682,6 +686,21 @@ test(
         [...firstTargetPage.body.items, ...restForTarget.body.items],
         forTarget.body.items.filter((event) => event.actorUserId === admin),
       );
+      const credentialEvents = await actorHistory()
+        .query({ targetType: 'credential' })
+        .expect(200);
+      assert.deepEqual(
+        credentialEvents.body.items.map((event) => event.id),
+        [actorEventId],
+      );
+      await actorHistory()
+        .query({ targetType: 'credential', targetId: target })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ targetType: 'unknown' }).expect(400);
+      await actorHistory().query({ targetType: '' }).expect(400);
+      await actorHistory()
+        .query({ targetType: ['user', 'credential'] })
+        .expect(400);
       await actorHistory()
         .query({ targetId: outsider })
         .expect(200, { items: [], nextCursor: null });

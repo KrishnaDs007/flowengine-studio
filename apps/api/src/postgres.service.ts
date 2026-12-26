@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import type {
   AuditAction,
+  AuditTargetType,
   WorkspaceAuditEntry,
 } from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
@@ -169,6 +170,7 @@ export class PostgresService implements OnModuleDestroy {
       actorUserId?: string;
       requestId?: string;
       targetId?: string;
+      targetType?: AuditTargetType;
       createdFrom?: string;
       createdBefore?: string;
     },
@@ -182,6 +184,7 @@ export class PostgresService implements OnModuleDestroy {
          AND ($9::timestamptz IS NULL OR created_at >= $9::timestamptz)
          AND ($10::timestamptz IS NULL OR created_at < $10::timestamptz)
          AND ($11::uuid IS NULL OR target_id = $11)
+         AND ($12::text IS NULL OR target_type = $12)
        ORDER BY created_at DESC, id DESC
        LIMIT $5`,
       [
@@ -196,6 +199,7 @@ export class PostgresService implements OnModuleDestroy {
         filters.createdFrom ?? null,
         filters.createdBefore ?? null,
         filters.targetId ?? null,
+        filters.targetType ?? null,
       ],
     );
     return rows;

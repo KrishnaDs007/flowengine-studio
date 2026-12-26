@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { isISO8601 } from 'class-validator';
 import { PostgresService } from './postgres.service';
-import { isAuditAction } from './workspace-audit-writer';
+import { isAuditAction, isAuditTargetType } from './workspace-audit-writer';
 import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 import {
   authorizedWorkspace,
@@ -82,6 +82,7 @@ export class WorkspaceAuditController {
     requestId?: string,
     @Query('targetId', new ParseUUIDPipe({ optional: true }))
     targetId?: string,
+    @Query('targetType') targetType?: string,
     @Query('from') from?: string,
     @Query('before') before?: string,
   ) {
@@ -89,7 +90,10 @@ export class WorkspaceAuditController {
     if (!scope) {
       throw new ForbiddenException();
     }
-    if (action !== undefined && !isAuditAction(action)) {
+    if (
+      (action !== undefined && !isAuditAction(action)) ||
+      (targetType !== undefined && !isAuditTargetType(targetType))
+    ) {
       throw new BadRequestException();
     }
     const createdFrom = parseAuditTime(from);
@@ -102,7 +106,15 @@ export class WorkspaceAuditController {
       scope,
       page.cursor,
       page.fetchLimit,
-      { action, actorUserId, requestId, targetId, createdFrom, createdBefore },
+      {
+        action,
+        actorUserId,
+        requestId,
+        targetId,
+        targetType,
+        createdFrom,
+        createdBefore,
+      },
     );
     return makeWorkspacePage(events, limit, (event) => event.id);
   }
