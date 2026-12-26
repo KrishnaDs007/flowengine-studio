@@ -97,6 +97,46 @@ test(
         request(app.getHttpServer())
           .get('/api/v1/workspaces')
           .set('Cookie', sessionCookie);
+      const organizationList = (sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get('/api/v1/organizations')
+          .set('Cookie', sessionCookie);
+      await request(app.getHttpServer())
+        .get('/api/v1/organizations')
+        .expect(401);
+      await organizationList().query({ cursor: 'invalid' }).expect(400);
+      const firstOrganization = await organizationList()
+        .query({ limit: 1 })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      assert.ok(firstOrganization.body.nextCursor);
+      const secondOrganization = await organizationList()
+        .query({ limit: 1, cursor: firstOrganization.body.nextCursor })
+        .expect(200);
+      assert.equal(secondOrganization.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstOrganization.body.items, ...secondOrganization.body.items].map(
+          (item) => item.organizationId,
+        ),
+        [organization, otherOrganization].sort().reverse(),
+      );
+      const targetOrganizations = await organizationList(targetCookie)
+        .set('X-User-Id', admin)
+        .expect(200);
+      assert.deepEqual(
+        targetOrganizations.body.items.map(
+          ({ organizationId, organizationName }) => ({
+            organizationId,
+            organizationName,
+          }),
+        ),
+        [
+          {
+            organizationId: organization,
+            organizationName: 'Membership fixture',
+          },
+        ],
+      );
       const details = (id, sessionCookie = targetCookie) =>
         request(app.getHttpServer())
           .get(`/api/v1/workspaces/${id}`)
@@ -298,6 +338,18 @@ test(
       );
       await history().query({ cursor: 'invalid' }).expect(400);
       await history().query({ limit: 101 }).expect(400);
+      await organizationList(targetCookie).expect(
+        200,
+        targetOrganizations.body,
+      );
+      await database.query(
+        'DELETE FROM organization_memberships WHERE organization_id = $1 AND user_id = $2',
+        [organization, target],
+      );
+      await organizationList(targetCookie).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace].filter(Boolean);

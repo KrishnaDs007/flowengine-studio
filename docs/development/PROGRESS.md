@@ -370,6 +370,12 @@ Added a paginated workspace list for the authenticated user's current membership
 
 ## Phase 2 · Workspace details
 
+**Status** · Committed and pushed in 66fd653
+
+Added workspace details scoped to the authenticated user's current grant. The [hosted PostgreSQL test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51723313694) passed the access, cross-tenant denial and revocation cases with no skips.
+
+## Phase 2 · Organization discovery
+
 **Status** · Ready for review
 
-Added workspace details scoped to the authenticated user's current grant. The HTTP test against embedded PostgreSQL covered valid access, invalid IDs, missing sessions, cross-tenant denial and access removal after revocation. Hosted verification is pending.
+Added a paginated organization list and lookup index. The HTTP test against embedded PostgreSQL covered two-page results, membership without workspace grants, isolation between users and removal after organization membership revocation. Hosted verification is pending.

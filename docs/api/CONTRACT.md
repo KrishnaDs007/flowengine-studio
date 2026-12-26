@@ -1,5 +1,11 @@
 # Initial REST and SSE contract
 
+## Organization discovery
+
+`GET /api/v1/organizations` requires an active session and returns 200 with `items` and `nextCursor`. Each item contains `organizationId`, `organizationName` and the membership's `createdAt`. An organization membership is visible even when the user has no workspace grants there.
+
+The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` to continue newest-first by membership creation time and organization ID. Invalid pagination returns 400.
+
 ## Workspace discovery
 
 `GET /api/v1/workspaces` requires an active session. It returns 200 with `items` and `nextCursor`. Each item contains the workspace and organization IDs and names, the caller's workspace role, and `createdAt` for the membership grant. Only current grants for the authenticated user are included.
