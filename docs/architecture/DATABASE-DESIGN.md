@@ -22,7 +22,7 @@ Each workspace belongs to one organization. PostgreSQL restricts deletion of org
 
 Workspace discovery starts from the authenticated user's workspace memberships and joins workspaces using both tenant identifiers. Its index is ordered by user ID, grant time and workspace ID for bounded cursor queries. Workspace details use the same membership-scoped query with a workspace ID filter.
 
-Organization discovery queries the authenticated user's organization memberships independently of workspace grants. Its index orders rows by user ID, membership creation time and organization ID.
+Organization discovery queries the authenticated user's organization memberships independently of workspace grants. Its index orders rows by user ID, membership creation time and organization ID. Organization details use the same membership scope with an organization ID filter.
 
 Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API commits each workspace membership grant or revocation with its audit event in one transaction. Audit reads require workspace admin permission and filter by both organization and workspace in PostgreSQL. Retention controls are planned.
 

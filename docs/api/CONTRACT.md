@@ -6,6 +6,8 @@
 
 The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` to continue newest-first by membership creation time and organization ID. Invalid pagination returns 400.
 
+`GET /api/v1/organizations/{organizationId}` returns the same fields for a single organization and disables caching. It requires an active session and a current organization membership. A malformed ID returns 400. A missing or inaccessible organization returns 404.
+
 ## Workspace discovery
 
 `GET /api/v1/workspaces` requires an active session. It returns 200 with `items` and `nextCursor`. Each item contains the workspace and organization IDs and names, the caller's workspace role, and `createdAt` for the membership grant. Only current grants for the authenticated user are included.

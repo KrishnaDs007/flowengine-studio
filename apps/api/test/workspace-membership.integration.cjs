@@ -123,6 +123,20 @@ test(
       const targetOrganizations = await organizationList(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
+      const organizationDetails = (id) =>
+        request(app.getHttpServer()).get(`/api/v1/organizations/${id}`);
+      await organizationDetails(organization).expect(401);
+      await organizationDetails('invalid')
+        .set('Cookie', targetCookie)
+        .expect(400);
+      await organizationDetails(organization)
+        .set('Cookie', targetCookie)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, targetOrganizations.body.items[0]);
+      await organizationDetails(otherOrganization)
+        .set('Cookie', targetCookie)
+        .set('X-User-Id', admin)
+        .expect(404);
       assert.deepEqual(
         targetOrganizations.body.items.map(
           ({ organizationId, organizationName }) => ({
@@ -350,6 +364,9 @@ test(
         items: [],
         nextCursor: null,
       });
+      await organizationDetails(organization)
+        .set('Cookie', targetCookie)
+        .expect(404);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace].filter(Boolean);

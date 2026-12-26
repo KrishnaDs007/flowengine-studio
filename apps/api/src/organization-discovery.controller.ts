@@ -3,7 +3,10 @@ import {
   DefaultValuePipe,
   Get,
   Header,
+  NotFoundException,
+  Param,
   ParseIntPipe,
+  ParseUUIDPipe,
   Query,
   Req,
   UnauthorizedException,
@@ -19,6 +22,28 @@ import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 @Controller('organizations')
 export class OrganizationDiscoveryController {
   constructor(private readonly postgres: PostgresService) {}
+
+  @Get(':organizationId')
+  @RequireSession()
+  @Header('Cache-Control', 'no-store')
+  async get(
+    @Req() request: SessionRequest,
+    @Param('organizationId', new ParseUUIDPipe()) organizationId: string,
+  ) {
+    const session = request[authenticatedSession];
+    if (!session) {
+      throw new UnauthorizedException();
+    }
+
+    const organization = await this.postgres.findUserOrganization(
+      session.userId,
+      organizationId,
+    );
+    if (!organization) {
+      throw new NotFoundException();
+    }
+    return organization;
+  }
 
   @Get()
   @RequireSession()

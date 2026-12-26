@@ -376,6 +376,12 @@ Added workspace details scoped to the authenticated user's current grant. The [h
 
 ## Phase 2 · Organization discovery
 
+**Status** · Committed and pushed in 19d16d0
+
+Added a paginated organization list and lookup index. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51953482651) applied the migration and passed the live discovery checks with no skips.
+
+## Phase 2 · Organization details
+
 **Status** · Ready for review
 
-Added a paginated organization list and lookup index. The HTTP test against embedded PostgreSQL covered two-page results, membership without workspace grants, isolation between users and removal after organization membership revocation. Hosted verification is pending.
+Added a details endpoint scoped to the authenticated user's current organization membership. It returns the same fields as discovery, including for members without workspace grants. Hosted verification is pending.
