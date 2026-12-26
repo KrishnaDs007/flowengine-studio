@@ -72,6 +72,7 @@ model AuditEvent {
   actor          User      @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, workspaceId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, workspaceId, action, createdAt(sort: Desc), id(sort: Desc)], map: "audit_events_scope_action_created_id_idx")
   @@index([actorUserId])
   @@map("audit_events")
 }

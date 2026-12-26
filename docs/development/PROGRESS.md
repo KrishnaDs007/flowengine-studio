@@ -406,6 +406,12 @@ Serialized membership API mutations per workspace and rechecked the actor's perm
 
 ## Phase 2 · Effective workspace permissions
 
+**Status** · Committed and pushed in 4ef279c
+
+Added effective action names to workspace details using the API's existing role policy. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51956754924) verified permissions for admin, editor and operator and confirmed that a role change updates the response.
+
+## Phase 2 · Audit history action filtering
+
 **Status** · Ready for review
 
-Added effective action names to workspace details using the API's existing role policy. Embedded PostgreSQL verified the response for admin, editor and operator and confirmed that a role change updates the returned permissions. Hosted verification is pending.
+Added an exact action filter and a supporting pagination index. The HTTP test against embedded PostgreSQL verified filtered pages, invalid filter rejection and tenant isolation. Hosted verification is pending.

@@ -43,7 +43,11 @@ const auditActions = {
   { permission: WorkspaceAction; targetType: string }
 >;
 
-type AuditAction = keyof typeof auditActions;
+export type AuditAction = keyof typeof auditActions;
+
+export function isAuditAction(value: unknown): value is AuditAction {
+  return typeof value === 'string' && Object.hasOwn(auditActions, value);
+}
 
 export type WorkspaceAuditEntry = WorkspaceScope & {
   action: AuditAction;

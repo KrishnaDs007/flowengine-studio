@@ -1,6 +1,9 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
-import type { WorkspaceAuditEntry } from './workspace-audit-writer';
+import type {
+  AuditAction,
+  WorkspaceAuditEntry,
+} from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
 import type { WorkspaceCursor } from './workspace-pagination';
 import type {
@@ -152,6 +155,7 @@ export class PostgresService implements OnModuleDestroy {
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     cursor: WorkspaceCursor | null,
     limit: number,
+    action?: AuditAction,
   ): Promise<WorkspaceAuditEvent[]> {
     const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
       `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
@@ -160,6 +164,7 @@ export class PostgresService implements OnModuleDestroy {
        FROM audit_events
        WHERE organization_id = $1 AND workspace_id = $2
          AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+         AND ($6::text IS NULL OR action = $6)
        ORDER BY created_at DESC, id DESC
        LIMIT $5`,
       [
@@ -168,6 +173,7 @@ export class PostgresService implements OnModuleDestroy {
         cursor?.createdAt ?? null,
         cursor?.id ?? null,
         limit,
+        action ?? null,
       ],
     );
     return rows;

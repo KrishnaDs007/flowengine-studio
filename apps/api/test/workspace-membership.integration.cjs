@@ -457,6 +457,20 @@ test(
       );
       await history().query({ cursor: 'invalid' }).expect(400);
       await history().query({ limit: 101 }).expect(400);
+      await history().query({ action: 'unknown' }).expect(400);
+      await history()
+        .query({ action: ['membership.granted', 'membership.revoked'] })
+        .expect(400);
+      await history(otherOrganization)
+        .query({ action: 'membership.granted' })
+        .expect(404);
+      const onlyRevoked = await history()
+        .query({ action: 'membership.revoked' })
+        .expect(200);
+      assert.deepEqual(
+        onlyRevoked.body.items.map((event) => event.requestId),
+        [revoked.headers['x-request-id']],
+      );
       await organizationList(targetCookie).expect(
         200,
         targetOrganizations.body,
@@ -492,6 +506,27 @@ test(
         [organization, workspace],
       );
       assert.equal(admins.length, 1);
+      const adminCookie = admins[0].user_id === admin ? cookie : targetCookie;
+      const query = { action: 'membership.role_changed', limit: 1 };
+      const firstRoleEvent = await history(organization, adminCookie)
+        .query(query)
+        .expect(200);
+      assert.ok(firstRoleEvent.body.nextCursor);
+      const secondRoleEvent = await history(organization, adminCookie)
+        .query({ ...query, cursor: firstRoleEvent.body.nextCursor })
+        .expect(200);
+      assert.equal(secondRoleEvent.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstRoleEvent.body.items, ...secondRoleEvent.body.items].map(
+          (event) => event.requestId,
+        ),
+        [
+          results.find((response) => response.status === 200).headers[
+            'x-request-id'
+          ],
+          changedRole.headers['x-request-id'],
+        ],
+      );
       assert.equal(
         (await events()).filter(
           (event) => event.action === 'membership.role_changed',

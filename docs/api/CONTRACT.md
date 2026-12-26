@@ -39,6 +39,8 @@ Membership pages are newest-first, with user ID breaking timestamp ties. The def
 
 The default limit is 25 and the accepted range is 1 to 100. Pass the previous response's `nextCursor` as `cursor` to continue newest-first. A null cursor marks the last page. Invalid pagination returns 400. Audit and membership cursors preserve PostgreSQL timestamp precision. List responses use UTC timestamps with six fractional digits.
 
+Use the optional `action` query parameter to filter by one recorded action, such as `membership.role_changed`. Keep the same filter when following `nextCursor`, and start from the first page when changing filters. Unknown or repeated action values return 400.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |
