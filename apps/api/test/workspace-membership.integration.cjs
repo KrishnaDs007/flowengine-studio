@@ -315,6 +315,28 @@ test(
           .set('Cookie', sessionCookie);
       await history(organization, targetCookie).expect(403);
       await history(otherOrganization).expect(404);
+      const eventPath = (eventId) =>
+        `${path(organization).replace(/memberships$/, 'audit-events')}/${eventId}`;
+      const eventDetails = (eventId, sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get(eventPath(eventId))
+          .set('Cookie', sessionCookie);
+      const ownHistory = await history().expect(200);
+      const existingEvent = ownHistory.body.items[0];
+      await request(app.getHttpServer())
+        .get(eventPath(existingEvent.id))
+        .expect(401);
+      await eventDetails(existingEvent.id, targetCookie).expect(403);
+      await eventDetails('invalid').expect(400);
+      await eventDetails(existingEvent.id)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, existingEvent);
+      const foreignEvent = await id(
+        `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+         VALUES ($1, $2, $3, 'membership.granted', 'user', $3, gen_random_uuid()) RETURNING id`,
+        [otherOrganization, otherWorkspace, admin],
+      );
+      await eventDetails(foreignEvent).expect(404);
       await remove(otherOrganization).expect(404);
       const failedRevocationAudit = t.mock.method(
         postgres,

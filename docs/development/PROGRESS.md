@@ -412,6 +412,12 @@ Added effective action names to workspace details using the API's existing role 
 
 ## Phase 2 · Audit history action filtering
 
+**Status** · Committed and pushed in fb8495f
+
+Added an exact action filter and a supporting pagination index. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51957079674) applied the index migration and passed filtered pagination and tenant isolation checks with zero skips.
+
+## Phase 2 · Workspace audit event details
+
 **Status** · Ready for review
 
-Added an exact action filter and a supporting pagination index. The HTTP test against embedded PostgreSQL verified filtered pages, invalid filter rejection and tenant isolation. Hosted verification is pending.
+Added an admin-only lookup by audit event ID in the authorized organization and workspace. Embedded PostgreSQL verified matching event fields, malformed ID handling and rejection of a valid event ID from another workspace. Hosted verification is pending.

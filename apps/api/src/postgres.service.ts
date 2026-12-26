@@ -22,6 +22,12 @@ type WorkspaceAuditEvent = WorkspaceCursor & {
   requestId: string;
 };
 
+const workspaceAuditQuery = `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
+       target_id AS "targetId", request_id AS "requestId",
+       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+FROM audit_events
+WHERE organization_id = $1 AND workspace_id = $2`;
+
 type UserWorkspace = {
   organizationId: string;
   organizationName: string;
@@ -158,11 +164,7 @@ export class PostgresService implements OnModuleDestroy {
     action?: AuditAction,
   ): Promise<WorkspaceAuditEvent[]> {
     const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
-      `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
-              target_id AS "targetId", request_id AS "requestId",
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
-       FROM audit_events
-       WHERE organization_id = $1 AND workspace_id = $2
+      `${workspaceAuditQuery}
          AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
          AND ($6::text IS NULL OR action = $6)
        ORDER BY created_at DESC, id DESC
@@ -177,6 +179,17 @@ export class PostgresService implements OnModuleDestroy {
       ],
     );
     return rows;
+  }
+
+  async findWorkspaceAuditEvent(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    eventId: string,
+  ): Promise<WorkspaceAuditEvent | null> {
+    const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
+      `${workspaceAuditQuery} AND id = $3`,
+      [scope.organizationId, scope.workspaceId, eventId],
+    );
+    return rows[0] ?? null;
   }
 
   async appendWorkspaceAuditEvent(

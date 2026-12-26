@@ -5,7 +5,10 @@ import {
   ForbiddenException,
   Get,
   Header,
+  NotFoundException,
+  Param,
   ParseIntPipe,
+  ParseUUIDPipe,
   Query,
   Req,
 } from '@nestjs/common';
@@ -23,6 +26,25 @@ import {
 )
 export class WorkspaceAuditController {
   constructor(private readonly postgres: PostgresService) {}
+
+  @Get(':eventId')
+  @RequireWorkspacePermission('read-audit')
+  @Header('Cache-Control', 'no-store')
+  async get(
+    @Req() request: WorkspaceRequest,
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+
+    const event = await this.postgres.findWorkspaceAuditEvent(scope, eventId);
+    if (!event) {
+      throw new NotFoundException();
+    }
+    return event;
+  }
 
   @Get()
   @RequireWorkspacePermission('read-audit')
