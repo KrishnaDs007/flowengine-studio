@@ -370,6 +370,42 @@ Added a paginated workspace list for the authenticated user's current membership
 
 ## Phase 2 · Workspace details
 
+**Status** · Committed and pushed in 66fd653
+
+Added workspace details scoped to the authenticated user's current grant. The [hosted PostgreSQL test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51723313694) passed the access, cross-tenant denial and revocation cases with no skips.
+
+## Phase 2 · Organization discovery
+
+**Status** · Committed and pushed in 19d16d0
+
+Added a paginated organization list and lookup index. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51953482651) applied the migration and passed the live discovery checks with no skips.
+
+## Phase 2 · Organization details
+
+**Status** · Committed and pushed in bccb119
+
+Added a details endpoint scoped to the authenticated user's current organization membership. It returns the same fields as discovery, including for members without workspace grants. The [hosted PostgreSQL test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51953975114) passed access and revocation checks with no skips.
+
+## Phase 2 · Organization-scoped workspace listing
+
+**Status** · Committed and pushed in 9d79712
+
+Added a paginated list of the caller's workspace grants within one organization. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51955333753) passed the scoped listing and revocation checks with no skips.
+
+## Phase 2 · Audited workspace role changes
+
+**Status** · Committed and pushed in 292a3d0
+
+Added an admin-only role change endpoint for existing workspace members. The update and audit event share a transaction. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51956059959) passed the live role change and audit rollback checks with no skips.
+
+## Phase 2 · Last workspace admin protection
+
+**Status** · Committed and pushed in 975badb
+
+Serialized membership API mutations per workspace and rechecked the actor's permission before writing. Removing or demoting the last admin returns 409. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51956438256) verified that concurrent demotions left one admin and recorded a single role-change event.
+
+## Phase 2 · Effective workspace permissions
+
 **Status** · Ready for review
 
-Added workspace details scoped to the authenticated user's current grant. The HTTP test against embedded PostgreSQL covered valid access, invalid IDs, missing sessions, cross-tenant denial and access removal after revocation. Hosted verification is pending.
+Added effective action names to workspace details using the API's existing role policy. Embedded PostgreSQL verified the response for admin, editor and operator and confirmed that a role change updates the returned permissions. Hosted verification is pending.

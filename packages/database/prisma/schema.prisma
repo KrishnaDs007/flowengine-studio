@@ -85,7 +85,7 @@ model OrganizationMembership {
   workspaceMemberships WorkspaceMembership[]
 
   @@id([organizationId, userId])
-  @@index([userId])
+  @@index([userId, createdAt(sort: Desc), organizationId(sort: Desc)], map: "organization_memberships_user_created_org_idx")
   @@map("organization_memberships")
 }
 

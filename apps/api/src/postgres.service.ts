@@ -28,6 +28,18 @@ type UserWorkspace = {
   createdAt: string;
 };
 
+type UserOrganization = {
+  organizationId: string;
+  organizationName: string;
+  createdAt: string;
+};
+
+const userOrganizationQuery = `SELECT membership.organization_id AS "organizationId", org.name AS "organizationName",
+       to_char(membership.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+FROM organization_memberships AS membership
+JOIN organizations AS org ON org.id = membership.organization_id
+WHERE membership.user_id = $1`;
+
 const userWorkspaceQuery = `SELECT membership.organization_id AS "organizationId", org.name AS "organizationName",
        membership.workspace_id AS "workspaceId", workspace.name AS "workspaceName",
        membership.role, to_char(membership.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
@@ -48,17 +60,51 @@ export class PostgresService implements OnModuleDestroy {
     return findWorkspaceGrant(this.getPool(), scope);
   }
 
-  async listUserWorkspaces(
+  async listUserOrganizations(
     userId: string,
     cursor: WorkspaceCursor | null,
     limit: number,
   ) {
+    const { rows } = await this.getPool().query<UserOrganization>(
+      `${userOrganizationQuery}
+         AND ($2::timestamptz IS NULL OR (membership.created_at, membership.organization_id) < ($2::timestamptz, $3::uuid))
+       ORDER BY membership.created_at DESC, membership.organization_id DESC
+       LIMIT $4`,
+      [userId, cursor?.createdAt ?? null, cursor?.id ?? null, limit],
+    );
+    return rows;
+  }
+
+  async findUserOrganization(
+    userId: string,
+    organizationId: string,
+  ): Promise<UserOrganization | null> {
+    const { rows } = await this.getPool().query<UserOrganization>(
+      `${userOrganizationQuery} AND membership.organization_id = $2`,
+      [userId, organizationId],
+    );
+    return rows[0] ?? null;
+  }
+
+  async listUserWorkspaces(
+    userId: string,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+    organizationId: string | null = null,
+  ) {
     const { rows } = await this.getPool().query<UserWorkspace>(
       `${userWorkspaceQuery}
          AND ($2::timestamptz IS NULL OR (membership.created_at, membership.workspace_id) < ($2::timestamptz, $3::uuid))
+         AND ($5::uuid IS NULL OR membership.organization_id = $5)
        ORDER BY membership.created_at DESC, membership.workspace_id DESC
        LIMIT $4`,
-      [userId, cursor?.createdAt ?? null, cursor?.id ?? null, limit],
+      [
+        userId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+        organizationId,
+      ],
     );
     return rows;
   }

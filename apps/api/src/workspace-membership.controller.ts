@@ -13,6 +13,7 @@ import {
   Param,
   ParseUUIDPipe,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -21,22 +22,30 @@ import {
 import { IsIn, IsUUID } from 'class-validator';
 import type { ServerResponse } from 'node:http';
 import { DatabaseError } from 'pg';
-import { PostgresService } from './postgres.service';
+import { PostgresService, type PostgresTransaction } from './postgres.service';
 import { WorkspaceAuditWriter } from './workspace-audit-writer';
+import { findWorkspaceGrant } from './workspace-grants';
 import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 import {
   authorizedWorkspace,
   RequireWorkspacePermission,
   type WorkspaceRequest,
 } from './workspace-permission.guard';
-import { workspaceRoles, type WorkspaceRole } from './workspace-permissions';
+import {
+  canPerformWorkspaceAction,
+  workspaceRoles,
+  type WorkspaceRole,
+  type WorkspaceScope,
+} from './workspace-permissions';
 
-class GrantWorkspaceMembership {
-  @IsUUID()
-  userId!: string;
-
+class WorkspaceRoleInput {
   @IsIn(workspaceRoles)
   role!: WorkspaceRole;
+}
+
+class GrantWorkspaceMembership extends WorkspaceRoleInput {
+  @IsUUID()
+  userId!: string;
 }
 
 @Controller('organizations/:organizationId/workspaces/:workspaceId/memberships')
@@ -79,6 +88,7 @@ export class WorkspaceMembershipController {
       response,
       'membership.granted',
       async (transaction, scope) => {
+        await lockWorkspaceForMembershipChange(transaction, scope);
         try {
           const { rows } = await transaction.query<{
             userId: string;
@@ -111,6 +121,43 @@ export class WorkspaceMembershipController {
     );
   }
 
+  @Patch(':userId')
+  @RequireWorkspacePermission('manage-memberships')
+  async changeRole(
+    @Req() request: WorkspaceRequest,
+    @Res({ passthrough: true }) response: ServerResponse,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Body() input: WorkspaceRoleInput,
+  ) {
+    return this.audit.runMutation(
+      request,
+      response,
+      'membership.role_changed',
+      async (transaction, scope) => {
+        await lockWorkspaceForMembershipChange(transaction, scope);
+        const key = [scope.organizationId, scope.workspaceId, userId];
+        const currentRole = await readTargetRole(transaction, scope, userId);
+        if (currentRole === input.role) {
+          throw new ConflictException();
+        }
+        if (currentRole === 'admin') {
+          await requireAnotherAdmin(transaction, scope, userId);
+        }
+        const { rows } = await transaction.query<{
+          userId: string;
+          role: WorkspaceRole;
+        }>(
+          `UPDATE workspace_memberships SET role = $4
+           WHERE organization_id = $1 AND workspace_id = $2 AND user_id = $3
+           RETURNING user_id AS "userId", role`,
+          [...key, input.role],
+        );
+        const membership = rows[0];
+        return { result: membership, targetId: membership.userId };
+      },
+    );
+  }
+
   @Delete(':userId')
   @RequireWorkspacePermission('manage-memberships')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -124,6 +171,10 @@ export class WorkspaceMembershipController {
       response,
       'membership.revoked',
       async (transaction, scope) => {
+        await lockWorkspaceForMembershipChange(transaction, scope);
+        if ((await readTargetRole(transaction, scope, userId)) === 'admin') {
+          await requireAnotherAdmin(transaction, scope, userId);
+        }
         const { rows } = await transaction.query<{ user_id: string }>(
           `DELETE FROM workspace_memberships
            WHERE organization_id = $1 AND workspace_id = $2 AND user_id = $3
@@ -137,5 +188,59 @@ export class WorkspaceMembershipController {
         return { result: undefined, targetId: membership.user_id };
       },
     );
+  }
+}
+
+async function lockWorkspaceForMembershipChange(
+  transaction: PostgresTransaction,
+  scope: WorkspaceScope,
+): Promise<void> {
+  // All workspace grant mutations take this lock before reading any membership rows.
+  const { rows } = await transaction.query(
+    'SELECT id FROM workspaces WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE',
+    [scope.organizationId, scope.workspaceId],
+  );
+  const grant = rows.length
+    ? await findWorkspaceGrant(transaction, scope)
+    : null;
+  if (!grant) {
+    throw new NotFoundException();
+  }
+  if (!canPerformWorkspaceAction(scope, grant, 'manage-memberships')) {
+    throw new ForbiddenException();
+  }
+}
+
+async function readTargetRole(
+  transaction: PostgresTransaction,
+  scope: WorkspaceScope,
+  targetUserId: string,
+): Promise<WorkspaceRole> {
+  const { rows } = await transaction.query<{ role: WorkspaceRole }>(
+    `SELECT role FROM workspace_memberships
+     WHERE organization_id = $1 AND workspace_id = $2 AND user_id = $3
+     FOR UPDATE`,
+    [scope.organizationId, scope.workspaceId, targetUserId],
+  );
+  const member = rows[0];
+  if (!member) {
+    throw new NotFoundException();
+  }
+  return member.role;
+}
+
+async function requireAnotherAdmin(
+  transaction: PostgresTransaction,
+  scope: WorkspaceScope,
+  targetUserId: string,
+): Promise<void> {
+  const { rows } = await transaction.query(
+    `SELECT 1 FROM workspace_memberships
+     WHERE organization_id = $1 AND workspace_id = $2 AND user_id <> $3 AND role = 'admin'
+     LIMIT 1`,
+    [scope.organizationId, scope.workspaceId, targetUserId],
+  );
+  if (!rows.length) {
+    throw new ConflictException();
   }
 }

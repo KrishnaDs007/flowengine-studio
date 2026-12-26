@@ -1,12 +1,22 @@
 # Initial REST and SSE contract
 
+## Organization discovery
+
+`GET /api/v1/organizations` requires an active session and returns 200 with `items` and `nextCursor`. Each item contains `organizationId`, `organizationName` and the membership's `createdAt`. An organization membership is visible even when the user has no workspace grants there.
+
+The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` to continue newest-first by membership creation time and organization ID. Invalid pagination returns 400.
+
+`GET /api/v1/organizations/{organizationId}` returns the same fields for a single organization and disables caching. It requires an active session and a current organization membership. A malformed ID returns 400. A missing or inaccessible organization returns 404.
+
+`GET /api/v1/organizations/{organizationId}/workspaces` uses the workspace discovery response and pagination, scoped to one organization. An organization member without workspace grants receives an empty page. A missing or inaccessible organization returns 404.
+
 ## Workspace discovery
 
 `GET /api/v1/workspaces` requires an active session. It returns 200 with `items` and `nextCursor`. Each item contains the workspace and organization IDs and names, the caller's workspace role, and `createdAt` for the membership grant. Only current grants for the authenticated user are included.
 
 The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` for the next page. Workspaces are ordered by grant time and workspace ID, newest first. Invalid pagination returns 400.
 
-`GET /api/v1/workspaces/{workspaceId}` returns the same workspace fields and the caller's current role for a single workspace. It requires an active session, returns 400 for a malformed ID, and returns 404 for a workspace the caller cannot access.
+`GET /api/v1/workspaces/{workspaceId}` returns the workspace fields, the caller's current role and a `permissions` array of allowed action names. It requires an active session, returns 400 for a malformed ID, and returns 404 for a workspace the caller cannot access. Clients can use the permissions to render controls. Protected API requests still check the current grant.
 
 ## Workspace membership
 
@@ -16,9 +26,10 @@ Membership routes require an active session and the workspace admin role. Mutati
 | --- | --- |
 | GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | Optional `limit` and `cursor`. Returns 200 with `items` and `nextCursor`. Each item contains `userId`, `role` and `createdAt`. |
 | POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | JSON with `userId` and a `role` of `admin`, `editor` or `operator`. Returns 201 with `userId` and `role`. |
+| PATCH /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships/{userId} | JSON with the new `role`. Returns 200 with `userId` and `role`. |
 | DELETE /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships/{userId} | Returns 204 after removing the workspace grant. |
 
-An existing grant returns 409 on POST. A missing organization membership on POST or missing workspace grant on DELETE returns 404. A workspace outside the actor's visible scope returns 404.
+An existing grant returns 409 on POST. Requesting the current role or trying to demote or remove the last workspace admin returns 409. A missing organization membership on POST or a missing workspace grant on PATCH or DELETE returns 404. A workspace outside the actor's visible scope returns 404.
 
 Membership pages are newest-first, with user ID breaking timestamp ties. The default limit is 25 and the accepted range is 1 to 100. A null cursor marks the last page. Invalid pagination returns 400.
 

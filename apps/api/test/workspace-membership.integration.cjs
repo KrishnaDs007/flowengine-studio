@@ -8,21 +8,21 @@ const {
   SessionIssuanceService,
 } = require('../dist/session-issuance.service.js');
 
-async function verifyCursorPrecision(list, page, id) {
+async function verifyCursorPrecision(list, page, id, count = 2) {
   const encode = (timestamp) =>
     Buffer.from(`${timestamp}|${id}`).toString('base64url');
   assert.equal(page.nextCursor, encode('2026-01-01T00:00:00.000000Z'));
 
-  // Both stored rows precede this cursor by one microsecond.
+  // The stored rows precede this cursor by one microsecond.
   const exact = await list()
     .query({ cursor: encode('2026-01-01T00:00:00.000001Z') })
     .expect(200);
-  assert.equal(exact.body.items.length, 2);
+  assert.equal(exact.body.items.length, count);
 
   const legacy = await list()
     .query({ cursor: encode('2026-01-01T00:00:00.000Z') })
     .expect(200);
-  assert.equal(legacy.body.items.length, 1);
+  assert.equal(legacy.body.items.length, count - 1);
 }
 
 test(
@@ -97,6 +97,85 @@ test(
         request(app.getHttpServer())
           .get('/api/v1/workspaces')
           .set('Cookie', sessionCookie);
+      const organizationList = (sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get('/api/v1/organizations')
+          .set('Cookie', sessionCookie);
+      await request(app.getHttpServer())
+        .get('/api/v1/organizations')
+        .expect(401);
+      await organizationList().query({ cursor: 'invalid' }).expect(400);
+      const firstOrganization = await organizationList()
+        .query({ limit: 1 })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      assert.ok(firstOrganization.body.nextCursor);
+      const secondOrganization = await organizationList()
+        .query({ limit: 1, cursor: firstOrganization.body.nextCursor })
+        .expect(200);
+      assert.equal(secondOrganization.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstOrganization.body.items, ...secondOrganization.body.items].map(
+          (item) => item.organizationId,
+        ),
+        [organization, otherOrganization].sort().reverse(),
+      );
+      const targetOrganizations = await organizationList(targetCookie)
+        .set('X-User-Id', admin)
+        .expect(200);
+      const organizationDetails = (id) =>
+        request(app.getHttpServer()).get(`/api/v1/organizations/${id}`);
+      const organizationWorkspaces = (id, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(`/api/v1/organizations/${id}/workspaces`)
+          .set('Cookie', sessionCookie);
+      await request(app.getHttpServer())
+        .get(`/api/v1/organizations/${organization}/workspaces`)
+        .expect(401);
+      await organizationWorkspaces('invalid').expect(400);
+      await organizationWorkspaces(otherOrganization).expect(404);
+      await organizationWorkspaces(organization).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
+      const scopedAdminWorkspaces = await organizationWorkspaces(
+        organization,
+        cookie,
+      )
+        .query({ limit: 1 })
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      assert.deepEqual(
+        scopedAdminWorkspaces.body.items.map((item) => item.workspaceId),
+        [workspace],
+      );
+      assert.equal(scopedAdminWorkspaces.body.nextCursor, null);
+      await organizationDetails(organization).expect(401);
+      await organizationDetails('invalid')
+        .set('Cookie', targetCookie)
+        .expect(400);
+      await organizationDetails(organization)
+        .set('Cookie', targetCookie)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, targetOrganizations.body.items[0]);
+      await organizationDetails(otherOrganization)
+        .set('Cookie', targetCookie)
+        .set('X-User-Id', admin)
+        .expect(404);
+      assert.deepEqual(
+        targetOrganizations.body.items.map(
+          ({ organizationId, organizationName }) => ({
+            organizationId,
+            organizationName,
+          }),
+        ),
+        [
+          {
+            organizationId: organization,
+            organizationName: 'Membership fixture',
+          },
+        ],
+      );
       const details = (id, sessionCookie = targetCookie) =>
         request(app.getHttpServer())
           .get(`/api/v1/workspaces/${id}`)
@@ -171,9 +250,19 @@ test(
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
+      await organizationWorkspaces(organization).expect(200, visible.body);
       await details(workspace)
         .expect('Cache-Control', 'no-store')
-        .expect(200, visible.body.items[0]);
+        .expect(200, {
+          ...visible.body.items[0],
+          permissions: ['edit-draft', 'test-draft'],
+        });
+      const adminDetails = await details(workspace, cookie).expect(200);
+      assert.deepEqual(adminDetails.body.permissions, [
+        'manage-memberships',
+        'manage-credentials',
+        'read-audit',
+      ]);
       await details(otherWorkspace).set('X-User-Id', admin).expect(404);
       assert.deepEqual(
         visible.body.items.map(({ workspaceId, role }) => ({
@@ -243,7 +332,68 @@ test(
         (await postgres.findWorkspaceGrant(targetScope)).role,
         'editor',
       );
+      const changeRole = (
+        org = organization,
+        sessionCookie = cookie,
+        user = target,
+      ) =>
+        request(app.getHttpServer())
+          .patch(`${path(org)}/${user}`)
+          .set('Origin', origin)
+          .set('Cookie', sessionCookie);
+      await changeRole(otherOrganization)
+        .send({ role: 'operator' })
+        .expect(404);
+      await changeRole(organization, targetCookie)
+        .send({ role: 'admin' })
+        .expect(403);
+      await changeRole(organization, cookie, outsider)
+        .send({ role: 'operator' })
+        .expect(404);
+      await changeRole().send({ role: 'editor' }).expect(409);
+      await changeRole(organization, cookie, admin)
+        .send({ role: 'editor' })
+        .expect(409);
+      await request(app.getHttpServer())
+        .delete(`${path(organization)}/${admin}`)
+        .set('Origin', origin)
+        .set('Cookie', cookie)
+        .expect(409);
+      const failedRoleAudit = t.mock.method(
+        postgres,
+        'appendWorkspaceAuditEvent',
+        async () => {
+          throw new Error('Audit write failed');
+        },
+      );
+      try {
+        await changeRole().send({ role: 'operator' }).expect(500);
+      } finally {
+        failedRoleAudit.mock.restore();
+      }
+      assert.equal(
+        (await postgres.findWorkspaceGrant(targetScope)).role,
+        'editor',
+      );
+      const changedRole = await changeRole()
+        .send({ role: 'operator' })
+        .expect(200, { userId: target, role: 'operator' });
+      const updatedDetails = await details(workspace).expect(200);
+      assert.equal(updatedDetails.body.role, 'operator');
+      assert.deepEqual(updatedDetails.body.permissions, [
+        'publish-workflow',
+        'read-runs',
+        'cancel-run',
+      ]);
+      assert.equal(
+        (await postgres.findWorkspaceGrant(targetScope)).role,
+        'operator',
+      );
       const revoked = await remove().expect(204);
+      await organizationWorkspaces(organization).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
       await details(workspace).expect(404);
       await discovery(targetCookie).expect(200, {
         items: [],
@@ -269,6 +419,7 @@ test(
         [
           expectedEvent('membership.granted', granted),
           expectedEvent('membership.revoked', revoked),
+          expectedEvent('membership.role_changed', changedRole),
         ],
       );
 
@@ -282,22 +433,71 @@ test(
         .expect('Cache-Control', 'no-store');
       assert.equal(first.body.items.length, 1);
       assert.ok(first.body.nextCursor);
-      await verifyCursorPrecision(history, first.body, first.body.items[0].id);
+      await verifyCursorPrecision(
+        history,
+        first.body,
+        first.body.items[0].id,
+        3,
+      );
       const second = await history()
-        .query({ limit: 1, cursor: first.body.nextCursor })
+        .query({ limit: 2, cursor: first.body.nextCursor })
         .expect(200);
-      assert.equal(second.body.items.length, 1);
+      assert.equal(second.body.items.length, 2);
       assert.equal(second.body.nextCursor, null);
       assert.ok(first.body.items[0].id > second.body.items[0].id);
       assert.deepEqual(
-        [first.body.items[0].requestId, second.body.items[0].requestId].sort(),
+        [...first.body.items, ...second.body.items]
+          .map((event) => event.requestId)
+          .sort(),
         [
           granted.headers['x-request-id'],
           revoked.headers['x-request-id'],
+          changedRole.headers['x-request-id'],
         ].sort(),
       );
       await history().query({ cursor: 'invalid' }).expect(400);
       await history().query({ limit: 101 }).expect(400);
+      await organizationList(targetCookie).expect(
+        200,
+        targetOrganizations.body,
+      );
+      await database.query(
+        'DELETE FROM organization_memberships WHERE organization_id = $1 AND user_id = $2',
+        [organization, target],
+      );
+      await organizationList(targetCookie).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
+      await organizationDetails(organization)
+        .set('Cookie', targetCookie)
+        .expect(404);
+      await organizationWorkspaces(organization).expect(404);
+
+      await database.query(
+        'INSERT INTO organization_memberships (organization_id, user_id) VALUES ($1, $2)',
+        [organization, target],
+      );
+      await post().send({ userId: target, role: 'admin' }).expect(201);
+      const results = await Promise.all([
+        changeRole(organization, cookie, admin).send({ role: 'editor' }),
+        changeRole(organization, targetCookie, target).send({ role: 'editor' }),
+      ]);
+      assert.deepEqual(
+        results.map((response) => response.status).sort(),
+        [200, 409],
+      );
+      const { rows: admins } = await database.query(
+        "SELECT user_id FROM workspace_memberships WHERE organization_id = $1 AND workspace_id = $2 AND role = 'admin'",
+        [organization, workspace],
+      );
+      assert.equal(admins.length, 1);
+      assert.equal(
+        (await events()).filter(
+          (event) => event.action === 'membership.role_changed',
+        ).length,
+        2,
+      );
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace].filter(Boolean);
