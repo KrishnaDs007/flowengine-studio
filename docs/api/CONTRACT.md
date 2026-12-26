@@ -45,6 +45,8 @@ Use `actorUserId` to filter by the UUID of the user who performed the action. It
 
 Use `requestId` to find audit events associated with a server-generated request UUID. It can be combined with `action` and `actorUserId`. A valid request ID with no matching events returns an empty page. Malformed or repeated request IDs return 400.
 
+Use `from` (inclusive) and `before` (exclusive) to restrict the event creation time. Either bound can be omitted. Supply UTC timestamps ending in `Z`, with seconds and up to six fractional digits. When both are present, `from` must precede `before`. Invalid or repeated bounds return 400. Keep the same bounds and other filters when following a cursor.
+
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events/{eventId}` returns one event with the same fields as a list item. It requires the workspace admin role, disables caching, and returns 404 when the event does not exist in the authorized workspace. A malformed event ID returns 400.
 
 Audit event responses include `previousRole` and `newRole`. New membership role-change events populate both fields. Earlier role-change events and other actions return null for both.

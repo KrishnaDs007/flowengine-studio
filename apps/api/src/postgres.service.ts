@@ -164,7 +164,13 @@ export class PostgresService implements OnModuleDestroy {
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     cursor: WorkspaceCursor | null,
     limit: number,
-    filters: { action?: AuditAction; actorUserId?: string; requestId?: string },
+    filters: {
+      action?: AuditAction;
+      actorUserId?: string;
+      requestId?: string;
+      createdFrom?: string;
+      createdBefore?: string;
+    },
   ): Promise<WorkspaceAuditEvent[]> {
     const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
       `${workspaceAuditQuery}
@@ -172,6 +178,8 @@ export class PostgresService implements OnModuleDestroy {
          AND ($6::text IS NULL OR action = $6)
          AND ($7::uuid IS NULL OR actor_user_id = $7)
          AND ($8::uuid IS NULL OR request_id = $8)
+         AND ($9::timestamptz IS NULL OR created_at >= $9::timestamptz)
+         AND ($10::timestamptz IS NULL OR created_at < $10::timestamptz)
        ORDER BY created_at DESC, id DESC
        LIMIT $5`,
       [
@@ -183,6 +191,8 @@ export class PostgresService implements OnModuleDestroy {
         filters.action ?? null,
         filters.actorUserId ?? null,
         filters.requestId ?? null,
+        filters.createdFrom ?? null,
+        filters.createdBefore ?? null,
       ],
     );
     return rows;

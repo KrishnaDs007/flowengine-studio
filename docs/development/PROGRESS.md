@@ -436,6 +436,12 @@ Added an actor ID filter to workspace audit history. [Hosted PostgreSQL CI](http
 
 ## Phase 2 · Audit request filtering
 
+**Status** · Committed and pushed in bf069fb
+
+Added filtering by request UUID so workspace administrators can find audit events associated with an API request. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51959837397) applied the tenant-scoped index migration and passed the live request-ID filtering checks with zero skips.
+
+## Phase 2 · Audit time filtering
+
 **Status** · Ready for review
 
-Added filtering by request UUID so workspace administrators can find audit events associated with an API request. Added a tenant-scoped index that supports the existing pagination order. Hosted verification is pending.
+Added optional inclusive start and exclusive end timestamps to audit history. The bounds preserve PostgreSQL timestamp precision and work with existing filters and cursor pagination. Hosted verification is pending.

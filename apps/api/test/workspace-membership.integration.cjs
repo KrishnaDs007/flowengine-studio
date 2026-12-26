@@ -479,6 +479,34 @@ test(
         first.body.items[0].id,
         3,
       );
+      const window = {
+        from: '2026-01-01T00:00:00Z',
+        before: '2026-01-01T00:00:00.000001Z',
+        actorUserId: admin,
+      };
+      const firstInWindow = await history()
+        .query({ ...window, limit: 1 })
+        .expect(200);
+      assert.deepEqual(firstInWindow.body, first.body);
+      const restInWindow = await history()
+        .query({ ...window, cursor: firstInWindow.body.nextCursor })
+        .expect(200);
+      assert.equal(restInWindow.body.items.length, 2);
+      assert.equal(restInWindow.body.nextCursor, null);
+      for (const bounds of [{ from: window.before }, { before: window.from }]) {
+        await history()
+          .query(bounds)
+          .expect(200, { items: [], nextCursor: null });
+      }
+      for (const bounds of [
+        { from: window.before, before: window.from },
+        { from: window.from, before: '2026-01-01T00:00:00.0Z' },
+        { from: [window.from, window.before] },
+        { from: '2026-02-30T00:00:00Z' },
+        { before: '' },
+      ]) {
+        await history().query(bounds).expect(400);
+      }
       const second = await history()
         .query({ limit: 2, cursor: first.body.nextCursor })
         .expect(200);

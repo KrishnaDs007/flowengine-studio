@@ -12,6 +12,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { isISO8601 } from 'class-validator';
 import { PostgresService } from './postgres.service';
 import { isAuditAction } from './workspace-audit-writer';
 import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
@@ -20,6 +21,27 @@ import {
   RequireWorkspacePermission,
   type WorkspaceRequest,
 } from './workspace-permission.guard';
+
+function parseAuditTime(value: unknown): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const match =
+    typeof value === 'string'
+      ? /^((?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d{1,6}))?Z$/.exec(
+          value,
+        )
+      : null;
+  if (
+    !match ||
+    match[0] !== value ||
+    !isISO8601(match[0], { strict: true, strictSeparator: true })
+  ) {
+    throw new BadRequestException();
+  }
+  const [, seconds, fraction = ''] = match;
+  return `${seconds}.${fraction.padEnd(6, '0')}Z`;
+}
 
 @Controller(
   'organizations/:organizationId/workspaces/:workspaceId/audit-events',
@@ -58,6 +80,8 @@ export class WorkspaceAuditController {
     actorUserId?: string,
     @Query('requestId', new ParseUUIDPipe({ optional: true }))
     requestId?: string,
+    @Query('from') from?: string,
+    @Query('before') before?: string,
   ) {
     const scope = request[authorizedWorkspace];
     if (!scope) {
@@ -66,12 +90,17 @@ export class WorkspaceAuditController {
     if (action !== undefined && !isAuditAction(action)) {
       throw new BadRequestException();
     }
+    const createdFrom = parseAuditTime(from);
+    const createdBefore = parseAuditTime(before);
+    if (createdFrom && createdBefore && createdFrom >= createdBefore) {
+      throw new BadRequestException();
+    }
     const page = readWorkspacePage(limit, cursor);
     const events = await this.postgres.listWorkspaceAuditEvents(
       scope,
       page.cursor,
       page.fetchLimit,
-      { action, actorUserId, requestId },
+      { action, actorUserId, requestId, createdFrom, createdBefore },
     );
     return makeWorkspacePage(events, limit, (event) => event.id);
   }
