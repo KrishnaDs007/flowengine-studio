@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const { Client } = require('pg');
 const request = require('supertest');
@@ -315,6 +316,30 @@ test(
           .set('Cookie', sessionCookie);
       await history(organization, targetCookie).expect(403);
       await history(otherOrganization).expect(404);
+      const eventPath = (eventId) =>
+        `${path(organization).replace(/memberships$/, 'audit-events')}/${eventId}`;
+      const eventDetails = (eventId, sessionCookie = cookie) =>
+        request(app.getHttpServer())
+          .get(eventPath(eventId))
+          .set('Cookie', sessionCookie);
+      const ownHistory = await history().expect(200);
+      const existingEvent = ownHistory.body.items[0];
+      assert.equal(existingEvent.previousRole, null);
+      assert.equal(existingEvent.newRole, null);
+      await request(app.getHttpServer())
+        .get(eventPath(existingEvent.id))
+        .expect(401);
+      await eventDetails(existingEvent.id, targetCookie).expect(403);
+      await eventDetails('invalid').expect(400);
+      await eventDetails(existingEvent.id)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, existingEvent);
+      const foreignEvent = await id(
+        `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+         VALUES ($1, $2, $3, 'membership.granted', 'user', $3, gen_random_uuid()) RETURNING id`,
+        [otherOrganization, otherWorkspace, admin],
+      );
+      await eventDetails(foreignEvent).expect(404);
       await remove(otherOrganization).expect(404);
       const failedRevocationAudit = t.mock.method(
         postgres,
@@ -378,6 +403,21 @@ test(
       const changedRole = await changeRole()
         .send({ role: 'operator' })
         .expect(200, { userId: target, role: 'operator' });
+      const changedEvents = await history()
+        .query({ action: 'membership.role_changed' })
+        .expect(200);
+      const transition = changedEvents.body.items[0];
+      assert.equal(transition.previousRole, 'editor');
+      assert.equal(transition.newRole, 'operator');
+      await eventDetails(transition.id).expect(200, transition);
+      await assert.rejects(
+        database.query(
+          `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+           VALUES ($1, $2, $3, 'membership.role_changed', 'user', $4, gen_random_uuid())`,
+          [organization, workspace, admin, target],
+        ),
+        { code: '23514' },
+      );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
       assert.deepEqual(updatedDetails.body.permissions, [
@@ -390,6 +430,8 @@ test(
         'operator',
       );
       const revoked = await remove().expect(204);
+      await history(organization, targetCookie).expect(404);
+      await eventDetails(existingEvent.id, targetCookie).expect(404);
       await organizationWorkspaces(organization).expect(200, {
         items: [],
         nextCursor: null,
@@ -439,6 +481,34 @@ test(
         first.body.items[0].id,
         3,
       );
+      const window = {
+        from: '2026-01-01T00:00:00Z',
+        before: '2026-01-01T00:00:00.000001Z',
+        actorUserId: admin,
+      };
+      const firstInWindow = await history()
+        .query({ ...window, limit: 1 })
+        .expect(200);
+      assert.deepEqual(firstInWindow.body, first.body);
+      const restInWindow = await history()
+        .query({ ...window, cursor: firstInWindow.body.nextCursor })
+        .expect(200);
+      assert.equal(restInWindow.body.items.length, 2);
+      assert.equal(restInWindow.body.nextCursor, null);
+      for (const bounds of [{ from: window.before }, { before: window.from }]) {
+        await history()
+          .query(bounds)
+          .expect(200, { items: [], nextCursor: null });
+      }
+      for (const bounds of [
+        { from: window.before, before: window.from },
+        { from: window.from, before: '2026-01-01T00:00:00.0Z' },
+        { from: [window.from, window.before] },
+        { from: '2026-02-30T00:00:00Z' },
+        { before: '' },
+      ]) {
+        await history().query(bounds).expect(400);
+      }
       const second = await history()
         .query({ limit: 2, cursor: first.body.nextCursor })
         .expect(200);
@@ -457,6 +527,20 @@ test(
       );
       await history().query({ cursor: 'invalid' }).expect(400);
       await history().query({ limit: 101 }).expect(400);
+      await history().query({ action: 'unknown' }).expect(400);
+      await history()
+        .query({ action: ['membership.granted', 'membership.revoked'] })
+        .expect(400);
+      await history(otherOrganization)
+        .query({ action: 'membership.granted' })
+        .expect(404);
+      const onlyRevoked = await history()
+        .query({ action: 'membership.revoked' })
+        .expect(200);
+      assert.deepEqual(
+        onlyRevoked.body.items.map((event) => event.requestId),
+        [revoked.headers['x-request-id']],
+      );
       await organizationList(targetCookie).expect(
         200,
         targetOrganizations.body,
@@ -479,6 +563,15 @@ test(
         [organization, target],
       );
       await post().send({ userId: target, role: 'admin' }).expect(201);
+      const auditPage = await history(organization, targetCookie)
+        .query({ limit: 1 })
+        .expect(200);
+      assert.ok(auditPage.body.nextCursor);
+      const auditedEvent = auditPage.body.items[0];
+      await eventDetails(auditedEvent.id, targetCookie).expect(
+        200,
+        auditedEvent,
+      );
       const results = await Promise.all([
         changeRole(organization, cookie, admin).send({ role: 'editor' }),
         changeRole(organization, targetCookie, target).send({ role: 'editor' }),
@@ -492,6 +585,166 @@ test(
         [organization, workspace],
       );
       assert.equal(admins.length, 1);
+      const adminCookie = admins[0].user_id === admin ? cookie : targetCookie;
+      const demotedCookie = admins[0].user_id === admin ? targetCookie : cookie;
+      await history(organization, demotedCookie)
+        .query({ cursor: auditPage.body.nextCursor })
+        .expect(403);
+      await eventDetails(auditedEvent.id, demotedCookie).expect(403);
+      const actorHistory = () => history(organization, adminCookie);
+      await actorHistory()
+        .query({ cursor: auditPage.body.nextCursor })
+        .expect(200);
+      await eventDetails(auditedEvent.id, adminCookie).expect(
+        200,
+        auditedEvent,
+      );
+      const auditRequestId = randomUUID();
+      const actorEventId = await id(
+        `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+         VALUES ($1, $2, $3, 'credential.created', 'credential', gen_random_uuid(), $4) RETURNING id`,
+        [organization, workspace, target, auditRequestId],
+      );
+      const byRequest = await actorHistory()
+        .query({
+          requestId: auditRequestId,
+          actorUserId: target,
+          action: 'credential.created',
+        })
+        .expect(200);
+      assert.deepEqual(
+        byRequest.body.items.map((event) => event.id),
+        [actorEventId],
+      );
+      await actorHistory()
+        .query({ requestId: auditRequestId, actorUserId: admin })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ requestId: '' }).expect(400);
+      await actorHistory()
+        .query({ requestId: [auditRequestId, randomUUID()] })
+        .expect(400);
+      await history(otherOrganization, adminCookie)
+        .query({ requestId: auditRequestId })
+        .expect(404);
+      const byTarget = await actorHistory()
+        .query({ actorUserId: target })
+        .expect(200);
+      assert.ok(byTarget.body.items.length > 0);
+      assert.ok(
+        byTarget.body.items.every((event) => event.actorUserId === target),
+      );
+      const combined = await actorHistory()
+        .query({ actorUserId: target, action: 'credential.created' })
+        .expect(200);
+      assert.deepEqual(
+        combined.body.items.map((event) => event.id),
+        [actorEventId],
+      );
+      const adminGrantQuery = {
+        actorUserId: admin,
+        action: 'membership.granted',
+        limit: 1,
+      };
+      const firstGrant = await actorHistory()
+        .query(adminGrantQuery)
+        .expect(200);
+      assert.ok(firstGrant.body.nextCursor);
+      const secondGrant = await actorHistory()
+        .query({ ...adminGrantQuery, cursor: firstGrant.body.nextCursor })
+        .expect(200);
+      assert.equal(secondGrant.body.nextCursor, null);
+      const adminGrants = [...firstGrant.body.items, ...secondGrant.body.items];
+      assert.equal(new Set(adminGrants.map((event) => event.id)).size, 2);
+      assert.ok(
+        adminGrants.every(
+          (event) =>
+            event.actorUserId === admin &&
+            event.action === 'membership.granted',
+        ),
+      );
+      await actorHistory()
+        .query({ actorUserId: outsider })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ actorUserId: 'invalid' }).expect(400);
+      await actorHistory().query({ actorUserId: '' }).expect(400);
+      await actorHistory()
+        .query({ actorUserId: [admin, target] })
+        .expect(400);
+      await history(otherOrganization, adminCookie)
+        .query({ actorUserId: admin })
+        .expect(404);
+      const query = { action: 'membership.role_changed', limit: 1 };
+      const firstRoleEvent = await history(organization, adminCookie)
+        .query(query)
+        .expect(200);
+      assert.ok(firstRoleEvent.body.nextCursor);
+      const secondRoleEvent = await history(organization, adminCookie)
+        .query({ ...query, cursor: firstRoleEvent.body.nextCursor })
+        .expect(200);
+      assert.equal(secondRoleEvent.body.nextCursor, null);
+      const forTarget = await actorHistory()
+        .query({ targetId: target })
+        .expect(200);
+      assert.ok(forTarget.body.items.length > 0);
+      assert.ok(
+        forTarget.body.items.every((event) => event.targetId === target),
+      );
+      assert.ok(
+        !forTarget.body.items.some((event) => event.id === actorEventId),
+      );
+      const filters = {
+        targetId: target,
+        actorUserId: admin,
+        targetType: 'user',
+      };
+      const firstTargetPage = await actorHistory()
+        .query({ ...filters, limit: 1 })
+        .expect(200);
+      assert.ok(firstTargetPage.body.nextCursor);
+      const restForTarget = await actorHistory()
+        .query({ ...filters, cursor: firstTargetPage.body.nextCursor })
+        .expect(200);
+      assert.equal(restForTarget.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstTargetPage.body.items, ...restForTarget.body.items],
+        forTarget.body.items.filter((event) => event.actorUserId === admin),
+      );
+      const credentialEvents = await actorHistory()
+        .query({ targetType: 'credential' })
+        .expect(200);
+      assert.deepEqual(
+        credentialEvents.body.items.map((event) => event.id),
+        [actorEventId],
+      );
+      await actorHistory()
+        .query({ targetType: 'credential', targetId: target })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ targetType: 'unknown' }).expect(400);
+      await actorHistory().query({ targetType: '' }).expect(400);
+      await actorHistory()
+        .query({ targetType: ['user', 'credential'] })
+        .expect(400);
+      await actorHistory()
+        .query({ targetId: outsider })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ targetId: '' }).expect(400);
+      await actorHistory()
+        .query({ targetId: [target, outsider] })
+        .expect(400);
+      await history(otherOrganization, adminCookie)
+        .query({ targetId: target })
+        .expect(404);
+      assert.deepEqual(
+        [...firstRoleEvent.body.items, ...secondRoleEvent.body.items].map(
+          (event) => event.requestId,
+        ),
+        [
+          results.find((response) => response.status === 200).headers[
+            'x-request-id'
+          ],
+          changedRole.headers['x-request-id'],
+        ],
+      );
       assert.equal(
         (await events()).filter(
           (event) => event.action === 'membership.role_changed',

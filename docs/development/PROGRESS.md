@@ -406,6 +406,60 @@ Serialized membership API mutations per workspace and rechecked the actor's perm
 
 ## Phase 2 · Effective workspace permissions
 
+**Status** · Committed and pushed in 4ef279c
+
+Added effective action names to workspace details using the API's existing role policy. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51956754924) verified permissions for admin, editor and operator and confirmed that a role change updates the response.
+
+## Phase 2 · Audit history action filtering
+
+**Status** · Committed and pushed in fb8495f
+
+Added an exact action filter and a supporting pagination index. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51957079674) applied the index migration and passed filtered pagination and tenant isolation checks with zero skips.
+
+## Phase 2 · Workspace audit event details
+
+**Status** · Committed and pushed in 241d246
+
+Added an admin-only lookup by audit event ID in the authorized organization and workspace. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51957389257) verified event lookup and rejection of a valid event ID from another workspace.
+
+## Phase 2 · Audit role transitions
+
+**Status** · Committed and pushed in 5761c6c
+
+Added previous and new role fields to audit events and a PostgreSQL constraint for new writes. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51957746731) applied the migration and passed the role-transition tests with zero skips.
+
+## Phase 2 · Audit actor filtering
+
+**Status** · Committed and pushed in b981dda
+
+Added an actor ID filter to workspace audit history. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51958754419) applied the migrations and verified combined actor and action filtering, paginated results, empty matches, invalid actor IDs and tenant isolation with zero skips.
+
+## Phase 2 · Audit request filtering
+
+**Status** · Committed and pushed in bf069fb
+
+Added filtering by request UUID so workspace administrators can find audit events associated with an API request. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51959837397) applied the tenant-scoped index migration and passed the live request-ID filtering checks with zero skips.
+
+## Phase 2 · Audit time filtering
+
+**Status** · Committed and pushed in a758b2a
+
+Added optional inclusive start and exclusive end timestamps to audit history. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51972232890) passed the live time boundary and cursor pagination assertions with zero skips.
+
+## Phase 2 · Audit target filtering
+
+**Status** · Committed and pushed in af87355
+
+Added an audit target UUID filter with a tenant-scoped index. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51972815915) applied the index migration and passed live target filtering and cursor pagination with zero skips.
+
+## Phase 2 · Audit target type filtering
+
+**Status** · Committed and pushed in 2022b3e
+
+Added filtering by audited target type. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51973804393) passed the live target-type filtering and cursor pagination assertions with zero skips.
+
+## Phase 2 · Audit access after membership changes
+
 **Status** · Ready for review
 
-Added effective action names to workspace details using the API's existing role policy. Embedded PostgreSQL verified the response for admin, editor and operator and confirmed that a role change updates the returned permissions. Hosted verification is pending.
+Added integration coverage for audit reads after promotion, demotion, and revocation. Covered use of an existing cursor after demotion and verified that the remaining administrator can still read the same event. Hosted verification is pending.

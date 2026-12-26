@@ -39,6 +39,24 @@ Membership pages are newest-first, with user ID breaking timestamp ties. The def
 
 The default limit is 25 and the accepted range is 1 to 100. Pass the previous response's `nextCursor` as `cursor` to continue newest-first. A null cursor marks the last page. Invalid pagination returns 400. Audit and membership cursors preserve PostgreSQL timestamp precision. List responses use UTC timestamps with six fractional digits.
 
+Use the optional `action` query parameter to filter by one recorded action, such as `membership.role_changed`. Keep the same filter when following `nextCursor`, and start from the first page when changing filters. Unknown or repeated action values return 400.
+
+Use `actorUserId` to filter by the UUID of the user who performed the action. It can be combined with `action`. A valid actor ID with no matching events returns an empty page. Malformed or repeated actor IDs return 400.
+
+Use `requestId` to find audit events associated with a server-generated request UUID. It can be combined with `action` and `actorUserId`. A valid request ID with no matching events returns an empty page. Malformed or repeated request IDs return 400.
+
+Use `from` (inclusive) and `before` (exclusive) to restrict the event creation time. Either bound can be omitted. Supply UTC timestamps ending in `Z`, with seconds and up to six fractional digits. When both are present, `from` must precede `before`. Invalid or repeated bounds return 400. Keep the same bounds and other filters when following a cursor.
+
+Use `targetId` to find events for the UUID of the affected record, such as the user whose workspace role changed. It combines with the other filters. A valid target ID with no matching events returns an empty page. Malformed or repeated target IDs return 400.
+
+Use `targetType` to filter by the kind of record affected. Supported values are `user`, `credential`, and `workflow`. It can be used with `targetId` and the other filters. Unknown or repeated target types return 400.
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events/{eventId}` returns one event with the same fields as a list item. It requires the workspace admin role, disables caching, and returns 404 when the event does not exist in the authorized workspace. A malformed event ID returns 400.
+
+Audit event responses include `previousRole` and `newRole`. New membership role-change events populate both fields. Earlier role-change events and other actions return null for both.
+
+Every audit read checks the current workspace grant, including requests with a previously issued cursor. A current member without audit permission receives 403. A revoked grant returns 404.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

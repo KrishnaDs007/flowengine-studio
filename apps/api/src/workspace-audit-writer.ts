@@ -7,7 +7,11 @@ import {
   authorizedWorkspace,
   type WorkspaceRequest,
 } from './workspace-permission.guard';
-import type { WorkspaceAction, WorkspaceScope } from './workspace-permissions';
+import type {
+  WorkspaceAction,
+  WorkspaceRole,
+  WorkspaceScope,
+} from './workspace-permissions';
 
 const auditActions = {
   'membership.granted': {
@@ -43,13 +47,25 @@ const auditActions = {
   { permission: WorkspaceAction; targetType: string }
 >;
 
-type AuditAction = keyof typeof auditActions;
+export type AuditAction = keyof typeof auditActions;
+export type AuditTargetType = (typeof auditActions)[AuditAction]['targetType'];
+
+export function isAuditAction(value: unknown): value is AuditAction {
+  return typeof value === 'string' && Object.hasOwn(auditActions, value);
+}
+
+export function isAuditTargetType(value: unknown): value is AuditTargetType {
+  return Object.values(auditActions).some(
+    ({ targetType }) => targetType === value,
+  );
+}
 
 export type WorkspaceAuditEntry = WorkspaceScope & {
   action: AuditAction;
-  targetType: (typeof auditActions)[AuditAction]['targetType'];
+  targetType: AuditTargetType;
   targetId: string;
   requestId: string;
+  roleChange?: { previousRole: WorkspaceRole; newRole: WorkspaceRole };
 };
 
 @Injectable()
@@ -73,17 +89,21 @@ export class WorkspaceAuditWriter {
     mutate: (
       transaction: PostgresTransaction,
       scope: Readonly<WorkspaceScope>,
-    ) => Promise<{ result: T; targetId: string }>,
+    ) => Promise<{
+      result: T;
+      targetId: string;
+      roleChange?: WorkspaceAuditEntry['roleChange'];
+    }>,
   ): Promise<T> {
     const entry = this.prepareEntry(request, response, action);
     const { organizationId, workspaceId, userId } = entry;
     return this.postgres.withTransaction(async (transaction) => {
-      const { result, targetId } = await mutate(transaction, {
+      const { result, targetId, roleChange } = await mutate(transaction, {
         organizationId,
         workspaceId,
         userId,
       });
-      await this.append(entry, targetId, transaction);
+      await this.append({ ...entry, roleChange }, targetId, transaction);
       return result;
     });
   }
