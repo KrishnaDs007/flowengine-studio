@@ -659,6 +659,39 @@ test(
         .query({ ...query, cursor: firstRoleEvent.body.nextCursor })
         .expect(200);
       assert.equal(secondRoleEvent.body.nextCursor, null);
+      const forTarget = await actorHistory()
+        .query({ targetId: target })
+        .expect(200);
+      assert.ok(forTarget.body.items.length > 0);
+      assert.ok(
+        forTarget.body.items.every((event) => event.targetId === target),
+      );
+      assert.ok(
+        !forTarget.body.items.some((event) => event.id === actorEventId),
+      );
+      const filters = { targetId: target, actorUserId: admin };
+      const firstTargetPage = await actorHistory()
+        .query({ ...filters, limit: 1 })
+        .expect(200);
+      assert.ok(firstTargetPage.body.nextCursor);
+      const restForTarget = await actorHistory()
+        .query({ ...filters, cursor: firstTargetPage.body.nextCursor })
+        .expect(200);
+      assert.equal(restForTarget.body.nextCursor, null);
+      assert.deepEqual(
+        [...firstTargetPage.body.items, ...restForTarget.body.items],
+        forTarget.body.items.filter((event) => event.actorUserId === admin),
+      );
+      await actorHistory()
+        .query({ targetId: outsider })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ targetId: '' }).expect(400);
+      await actorHistory()
+        .query({ targetId: [target, outsider] })
+        .expect(400);
+      await history(otherOrganization, adminCookie)
+        .query({ targetId: target })
+        .expect(404);
       assert.deepEqual(
         [...firstRoleEvent.body.items, ...secondRoleEvent.body.items].map(
           (event) => event.requestId,

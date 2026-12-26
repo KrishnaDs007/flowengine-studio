@@ -80,6 +80,8 @@ export class WorkspaceAuditController {
     actorUserId?: string,
     @Query('requestId', new ParseUUIDPipe({ optional: true }))
     requestId?: string,
+    @Query('targetId', new ParseUUIDPipe({ optional: true }))
+    targetId?: string,
     @Query('from') from?: string,
     @Query('before') before?: string,
   ) {
@@ -100,7 +102,7 @@ export class WorkspaceAuditController {
       scope,
       page.cursor,
       page.fetchLimit,
-      { action, actorUserId, requestId, createdFrom, createdBefore },
+      { action, actorUserId, requestId, targetId, createdFrom, createdBefore },
     );
     return makeWorkspacePage(events, limit, (event) => event.id);
   }

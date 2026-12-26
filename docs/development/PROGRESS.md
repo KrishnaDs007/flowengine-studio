@@ -442,6 +442,12 @@ Added filtering by request UUID so workspace administrators can find audit event
 
 ## Phase 2 · Audit time filtering
 
+**Status** · Committed and pushed in a758b2a
+
+Added optional inclusive start and exclusive end timestamps to audit history. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51972232890) passed the live time boundary and cursor pagination assertions with zero skips.
+
+## Phase 2 · Audit target filtering
+
 **Status** · Ready for review
 
-Added optional inclusive start and exclusive end timestamps to audit history. The bounds preserve PostgreSQL timestamp precision and work with existing filters and cursor pagination. Hosted verification is pending.
+Added an audit target UUID filter with a tenant-scoped index that supports cursor ordering. Hosted verification is pending.

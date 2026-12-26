@@ -168,6 +168,7 @@ export class PostgresService implements OnModuleDestroy {
       action?: AuditAction;
       actorUserId?: string;
       requestId?: string;
+      targetId?: string;
       createdFrom?: string;
       createdBefore?: string;
     },
@@ -180,6 +181,7 @@ export class PostgresService implements OnModuleDestroy {
          AND ($8::uuid IS NULL OR request_id = $8)
          AND ($9::timestamptz IS NULL OR created_at >= $9::timestamptz)
          AND ($10::timestamptz IS NULL OR created_at < $10::timestamptz)
+         AND ($11::uuid IS NULL OR target_id = $11)
        ORDER BY created_at DESC, id DESC
        LIMIT $5`,
       [
@@ -193,6 +195,7 @@ export class PostgresService implements OnModuleDestroy {
         filters.requestId ?? null,
         filters.createdFrom ?? null,
         filters.createdBefore ?? null,
+        filters.targetId ?? null,
       ],
     );
     return rows;

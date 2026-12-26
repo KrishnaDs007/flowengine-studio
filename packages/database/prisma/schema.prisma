@@ -76,6 +76,7 @@ model AuditEvent {
   @@index([organizationId, workspaceId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([organizationId, workspaceId, action, createdAt(sort: Desc), id(sort: Desc)], map: "audit_events_scope_action_created_id_idx")
   @@index([organizationId, workspaceId, requestId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_events_scope_request_created_id_idx")
+  @@index([organizationId, workspaceId, targetId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_events_scope_target_created_id_idx")
   @@index([actorUserId])
   @@map("audit_events")
 }
