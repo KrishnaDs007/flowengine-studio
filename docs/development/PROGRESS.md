@@ -382,6 +382,12 @@ Added a paginated organization list and lookup index. The [hosted PostgreSQL wor
 
 ## Phase 2 · Organization details
 
+**Status** · Committed and pushed in bccb119
+
+Added a details endpoint scoped to the authenticated user's current organization membership. It returns the same fields as discovery, including for members without workspace grants. The [hosted PostgreSQL test](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51953975114) passed access and revocation checks with no skips.
+
+## Phase 2 · Organization-scoped workspace listing
+
 **Status** · Ready for review
 
-Added a details endpoint scoped to the authenticated user's current organization membership. It returns the same fields as discovery, including for members without workspace grants. Hosted verification is pending.
+Added a paginated list of the caller's workspace grants within one organization. The route distinguishes an empty page for organization members from an inaccessible organization. Hosted verification is pending.

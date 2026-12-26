@@ -20,7 +20,7 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. The admin membership list uses organization and workspace predicates and an index ordered by membership creation time and user ID. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 
-Workspace discovery starts from the authenticated user's workspace memberships and joins workspaces using both tenant identifiers. Its index is ordered by user ID, grant time and workspace ID for bounded cursor queries. Workspace details use the same membership-scoped query with a workspace ID filter.
+Workspace discovery starts from the authenticated user's workspace memberships and joins workspaces using both tenant identifiers. Its index is ordered by user ID, grant time and workspace ID for bounded cursor queries. Workspace details filter by workspace ID. The organization-scoped list checks organization membership and filters workspace grants by both user and organization.
 
 Organization discovery queries the authenticated user's organization memberships independently of workspace grants. Its index orders rows by user ID, membership creation time and organization ID. Organization details use the same membership scope with an organization ID filter.
 

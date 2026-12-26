@@ -125,6 +125,31 @@ test(
         .expect(200);
       const organizationDetails = (id) =>
         request(app.getHttpServer()).get(`/api/v1/organizations/${id}`);
+      const organizationWorkspaces = (id, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(`/api/v1/organizations/${id}/workspaces`)
+          .set('Cookie', sessionCookie);
+      await request(app.getHttpServer())
+        .get(`/api/v1/organizations/${organization}/workspaces`)
+        .expect(401);
+      await organizationWorkspaces('invalid').expect(400);
+      await organizationWorkspaces(otherOrganization).expect(404);
+      await organizationWorkspaces(organization).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
+      const scopedAdminWorkspaces = await organizationWorkspaces(
+        organization,
+        cookie,
+      )
+        .query({ limit: 1 })
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      assert.deepEqual(
+        scopedAdminWorkspaces.body.items.map((item) => item.workspaceId),
+        [workspace],
+      );
+      assert.equal(scopedAdminWorkspaces.body.nextCursor, null);
       await organizationDetails(organization).expect(401);
       await organizationDetails('invalid')
         .set('Cookie', targetCookie)
@@ -225,6 +250,7 @@ test(
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
+      await organizationWorkspaces(organization).expect(200, visible.body);
       await details(workspace)
         .expect('Cache-Control', 'no-store')
         .expect(200, visible.body.items[0]);
@@ -298,6 +324,10 @@ test(
         'editor',
       );
       const revoked = await remove().expect(204);
+      await organizationWorkspaces(organization).expect(200, {
+        items: [],
+        nextCursor: null,
+      });
       await details(workspace).expect(404);
       await discovery(targetCookie).expect(200, {
         items: [],
@@ -367,6 +397,7 @@ test(
       await organizationDetails(organization)
         .set('Cookie', targetCookie)
         .expect(404);
+      await organizationWorkspaces(organization).expect(404);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace].filter(Boolean);

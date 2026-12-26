@@ -90,13 +90,21 @@ export class PostgresService implements OnModuleDestroy {
     userId: string,
     cursor: WorkspaceCursor | null,
     limit: number,
+    organizationId: string | null = null,
   ) {
     const { rows } = await this.getPool().query<UserWorkspace>(
       `${userWorkspaceQuery}
          AND ($2::timestamptz IS NULL OR (membership.created_at, membership.workspace_id) < ($2::timestamptz, $3::uuid))
+         AND ($5::uuid IS NULL OR membership.organization_id = $5)
        ORDER BY membership.created_at DESC, membership.workspace_id DESC
        LIMIT $4`,
-      [userId, cursor?.createdAt ?? null, cursor?.id ?? null, limit],
+      [
+        userId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+        organizationId,
+      ],
     );
     return rows;
   }

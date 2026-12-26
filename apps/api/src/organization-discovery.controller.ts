@@ -70,4 +70,40 @@ export class OrganizationDiscoveryController {
       (organization) => organization.organizationId,
     );
   }
+
+  @Get(':organizationId/workspaces')
+  @RequireSession()
+  @Header('Cache-Control', 'no-store')
+  async listWorkspaces(
+    @Req() request: SessionRequest,
+    @Param('organizationId', new ParseUUIDPipe()) organizationId: string,
+    @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
+    @Query('cursor') cursor?: string,
+  ) {
+    const session = request[authenticatedSession];
+    if (!session) {
+      throw new UnauthorizedException();
+    }
+    if (
+      !(await this.postgres.findUserOrganization(
+        session.userId,
+        organizationId,
+      ))
+    ) {
+      throw new NotFoundException();
+    }
+
+    const page = readWorkspacePage(limit, cursor);
+    const workspaces = await this.postgres.listUserWorkspaces(
+      session.userId,
+      page.cursor,
+      page.fetchLimit,
+      organizationId,
+    );
+    return makeWorkspacePage(
+      workspaces,
+      limit,
+      (workspace) => workspace.workspaceId,
+    );
+  }
 }
