@@ -342,6 +342,14 @@ test(
         .send({ role: 'operator' })
         .expect(404);
       await changeRole().send({ role: 'editor' }).expect(409);
+      await changeRole(organization, cookie, admin)
+        .send({ role: 'editor' })
+        .expect(409);
+      await request(app.getHttpServer())
+        .delete(`${path(organization)}/${admin}`)
+        .set('Origin', origin)
+        .set('Cookie', cookie)
+        .expect(409);
       const failedRoleAudit = t.mock.method(
         postgres,
         'appendWorkspaceAuditEvent',
@@ -449,6 +457,31 @@ test(
         .set('Cookie', targetCookie)
         .expect(404);
       await organizationWorkspaces(organization).expect(404);
+
+      await database.query(
+        'INSERT INTO organization_memberships (organization_id, user_id) VALUES ($1, $2)',
+        [organization, target],
+      );
+      await post().send({ userId: target, role: 'admin' }).expect(201);
+      const results = await Promise.all([
+        changeRole(organization, cookie, admin).send({ role: 'editor' }),
+        changeRole(organization, targetCookie, target).send({ role: 'editor' }),
+      ]);
+      assert.deepEqual(
+        results.map((response) => response.status).sort(),
+        [200, 409],
+      );
+      const { rows: admins } = await database.query(
+        "SELECT user_id FROM workspace_memberships WHERE organization_id = $1 AND workspace_id = $2 AND role = 'admin'",
+        [organization, workspace],
+      );
+      assert.equal(admins.length, 1);
+      assert.equal(
+        (await events()).filter(
+          (event) => event.action === 'membership.role_changed',
+        ).length,
+        2,
+      );
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace].filter(Boolean);

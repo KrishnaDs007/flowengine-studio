@@ -394,6 +394,12 @@ Added a paginated list of the caller's workspace grants within one organization.
 
 ## Phase 2 · Audited workspace role changes
 
+**Status** · Committed and pushed in 292a3d0
+
+Added an admin-only role change endpoint for existing workspace members. The update and audit event share a transaction. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51956059959) passed the live role change and audit rollback checks with no skips.
+
+## Phase 2 · Last workspace admin protection
+
 **Status** · Ready for review
 
-Added an admin-only role change endpoint for existing workspace members. The update and audit event share a transaction. Missing grants and unchanged roles are rejected before an audit event is written. Hosted verification is pending.
+Serialized membership API mutations per workspace and rechecked the actor's permission before writing. Removing or demoting the last admin returns 409. Embedded PostgreSQL verified the API behavior. Hosted verification with independent database connections is pending.
