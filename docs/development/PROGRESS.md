@@ -430,6 +430,12 @@ Added previous and new role fields to audit events and a PostgreSQL constraint f
 
 ## Phase 2 · Audit actor filtering
 
+**Status** · Committed and pushed in b981dda
+
+Added an actor ID filter to workspace audit history. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51958754419) applied the migrations and verified combined actor and action filtering, paginated results, empty matches, invalid actor IDs and tenant isolation with zero skips.
+
+## Phase 2 · Audit request filtering
+
 **Status** · Ready for review
 
-Added an actor ID filter to workspace audit history. Embedded PostgreSQL verified combined actor and action filtering, paginated results, empty matches, invalid actor IDs and tenant isolation. Hosted verification is pending.
+Added filtering by request UUID so workspace administrators can find audit events associated with an API request. Added a tenant-scoped index that supports the existing pagination order. Hosted verification is pending.

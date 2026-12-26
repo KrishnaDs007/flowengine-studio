@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const { Client } = require('pg');
 const request = require('supertest');
@@ -547,11 +548,33 @@ test(
       assert.equal(admins.length, 1);
       const adminCookie = admins[0].user_id === admin ? cookie : targetCookie;
       const actorHistory = () => history(organization, adminCookie);
+      const auditRequestId = randomUUID();
       const actorEventId = await id(
         `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
-         VALUES ($1, $2, $3, 'credential.created', 'credential', gen_random_uuid(), gen_random_uuid()) RETURNING id`,
-        [organization, workspace, target],
+         VALUES ($1, $2, $3, 'credential.created', 'credential', gen_random_uuid(), $4) RETURNING id`,
+        [organization, workspace, target, auditRequestId],
       );
+      const byRequest = await actorHistory()
+        .query({
+          requestId: auditRequestId,
+          actorUserId: target,
+          action: 'credential.created',
+        })
+        .expect(200);
+      assert.deepEqual(
+        byRequest.body.items.map((event) => event.id),
+        [actorEventId],
+      );
+      await actorHistory()
+        .query({ requestId: auditRequestId, actorUserId: admin })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ requestId: '' }).expect(400);
+      await actorHistory()
+        .query({ requestId: [auditRequestId, randomUUID()] })
+        .expect(400);
+      await history(otherOrganization, adminCookie)
+        .query({ requestId: auditRequestId })
+        .expect(404);
       const byTarget = await actorHistory()
         .query({ actorUserId: target })
         .expect(200);
@@ -592,6 +615,7 @@ test(
         .query({ actorUserId: outsider })
         .expect(200, { items: [], nextCursor: null });
       await actorHistory().query({ actorUserId: 'invalid' }).expect(400);
+      await actorHistory().query({ actorUserId: '' }).expect(400);
       await actorHistory()
         .query({ actorUserId: [admin, target] })
         .expect(400);

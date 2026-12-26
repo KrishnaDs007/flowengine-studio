@@ -56,6 +56,8 @@ export class WorkspaceAuditController {
     @Query('action') action?: string,
     @Query('actorUserId', new ParseUUIDPipe({ optional: true }))
     actorUserId?: string,
+    @Query('requestId', new ParseUUIDPipe({ optional: true }))
+    requestId?: string,
   ) {
     const scope = request[authorizedWorkspace];
     if (!scope) {
@@ -69,7 +71,7 @@ export class WorkspaceAuditController {
       scope,
       page.cursor,
       page.fetchLimit,
-      { action, actorUserId },
+      { action, actorUserId, requestId },
     );
     return makeWorkspacePage(events, limit, (event) => event.id);
   }
