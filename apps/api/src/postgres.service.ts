@@ -20,10 +20,13 @@ type WorkspaceAuditEvent = WorkspaceCursor & {
   targetType: string;
   targetId: string;
   requestId: string;
+  previousRole: WorkspaceRole | null;
+  newRole: WorkspaceRole | null;
 };
 
 const workspaceAuditQuery = `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
        target_id AS "targetId", request_id AS "requestId",
+       previous_role AS "previousRole", new_role AS "newRole",
        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
 FROM audit_events
 WHERE organization_id = $1 AND workspace_id = $2`;
@@ -198,8 +201,9 @@ export class PostgresService implements OnModuleDestroy {
   ): Promise<void> {
     await connection.query(
       `INSERT INTO audit_events
-         (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+         (organization_id, workspace_id, actor_user_id, action, target_type, target_id,
+          request_id, previous_role, new_role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         event.organizationId,
         event.workspaceId,
@@ -208,6 +212,8 @@ export class PostgresService implements OnModuleDestroy {
         event.targetType,
         event.targetId,
         event.requestId,
+        event.roleChange?.previousRole ?? null,
+        event.roleChange?.newRole ?? null,
       ],
     );
   }

@@ -323,6 +323,8 @@ test(
           .set('Cookie', sessionCookie);
       const ownHistory = await history().expect(200);
       const existingEvent = ownHistory.body.items[0];
+      assert.equal(existingEvent.previousRole, null);
+      assert.equal(existingEvent.newRole, null);
       await request(app.getHttpServer())
         .get(eventPath(existingEvent.id))
         .expect(401);
@@ -400,6 +402,21 @@ test(
       const changedRole = await changeRole()
         .send({ role: 'operator' })
         .expect(200, { userId: target, role: 'operator' });
+      const changedEvents = await history()
+        .query({ action: 'membership.role_changed' })
+        .expect(200);
+      const transition = changedEvents.body.items[0];
+      assert.equal(transition.previousRole, 'editor');
+      assert.equal(transition.newRole, 'operator');
+      await eventDetails(transition.id).expect(200, transition);
+      await assert.rejects(
+        database.query(
+          `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+           VALUES ($1, $2, $3, 'membership.role_changed', 'user', $4, gen_random_uuid())`,
+          [organization, workspace, admin, target],
+        ),
+        { code: '23514' },
+      );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
       assert.deepEqual(updatedDetails.body.permissions, [

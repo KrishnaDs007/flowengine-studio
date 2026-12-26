@@ -7,7 +7,11 @@ import {
   authorizedWorkspace,
   type WorkspaceRequest,
 } from './workspace-permission.guard';
-import type { WorkspaceAction, WorkspaceScope } from './workspace-permissions';
+import type {
+  WorkspaceAction,
+  WorkspaceRole,
+  WorkspaceScope,
+} from './workspace-permissions';
 
 const auditActions = {
   'membership.granted': {
@@ -54,6 +58,7 @@ export type WorkspaceAuditEntry = WorkspaceScope & {
   targetType: (typeof auditActions)[AuditAction]['targetType'];
   targetId: string;
   requestId: string;
+  roleChange?: { previousRole: WorkspaceRole; newRole: WorkspaceRole };
 };
 
 @Injectable()
@@ -77,17 +82,21 @@ export class WorkspaceAuditWriter {
     mutate: (
       transaction: PostgresTransaction,
       scope: Readonly<WorkspaceScope>,
-    ) => Promise<{ result: T; targetId: string }>,
+    ) => Promise<{
+      result: T;
+      targetId: string;
+      roleChange?: WorkspaceAuditEntry['roleChange'];
+    }>,
   ): Promise<T> {
     const entry = this.prepareEntry(request, response, action);
     const { organizationId, workspaceId, userId } = entry;
     return this.postgres.withTransaction(async (transaction) => {
-      const { result, targetId } = await mutate(transaction, {
+      const { result, targetId, roleChange } = await mutate(transaction, {
         organizationId,
         workspaceId,
         userId,
       });
-      await this.append(entry, targetId, transaction);
+      await this.append({ ...entry, roleChange }, targetId, transaction);
       return result;
     });
   }

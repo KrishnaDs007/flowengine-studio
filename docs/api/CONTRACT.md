@@ -43,6 +43,8 @@ Use the optional `action` query parameter to filter by one recorded action, such
 
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events/{eventId}` returns one event with the same fields as a list item. It requires the workspace admin role, disables caching, and returns 404 when the event does not exist in the authorized workspace. A malformed event ID returns 400.
 
+Audit event responses include `previousRole` and `newRole`. New membership role-change events populate both fields. Earlier role-change events and other actions return null for both.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

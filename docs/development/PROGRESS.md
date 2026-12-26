@@ -418,6 +418,12 @@ Added an exact action filter and a supporting pagination index. The [hosted Post
 
 ## Phase 2 · Workspace audit event details
 
+**Status** · Committed and pushed in 241d246
+
+Added an admin-only lookup by audit event ID in the authorized organization and workspace. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51957389257) verified event lookup and rejection of a valid event ID from another workspace.
+
+## Phase 2 · Audit role transitions
+
 **Status** · Ready for review
 
-Added an admin-only lookup by audit event ID in the authorized organization and workspace. Embedded PostgreSQL verified matching event fields, malformed ID handling and rejection of a valid event ID from another workspace. Hosted verification is pending.
+Added previous and new role fields to audit events and a PostgreSQL constraint for new writes. Embedded PostgreSQL verified that the migration preserved earlier events, new role-change records include both roles and PostgreSQL rejects incomplete new transitions. Hosted verification is pending.

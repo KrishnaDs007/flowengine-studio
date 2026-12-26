@@ -59,17 +59,19 @@ enum WorkspaceRole {
 }
 
 model AuditEvent {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
-  workspaceId    String    @map("workspace_id") @db.Uuid
-  actorUserId    String    @map("actor_user_id") @db.Uuid
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  workspaceId    String         @map("workspace_id") @db.Uuid
+  actorUserId    String         @map("actor_user_id") @db.Uuid
   action         String
-  targetType     String    @map("target_type")
-  targetId       String    @map("target_id") @db.Uuid
-  requestId      String    @map("request_id") @db.Uuid
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  workspace      Workspace @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
-  actor          User      @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  targetType     String         @map("target_type")
+  targetId       String         @map("target_id") @db.Uuid
+  requestId      String         @map("request_id") @db.Uuid
+  previousRole   WorkspaceRole? @map("previous_role")
+  newRole        WorkspaceRole? @map("new_role")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace      Workspace      @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  actor          User           @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, workspaceId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([organizationId, workspaceId, action, createdAt(sort: Desc), id(sort: Desc)], map: "audit_events_scope_action_created_id_idx")
