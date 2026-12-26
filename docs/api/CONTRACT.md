@@ -41,6 +41,8 @@ The default limit is 25 and the accepted range is 1 to 100. Pass the previous re
 
 Use the optional `action` query parameter to filter by one recorded action, such as `membership.role_changed`. Keep the same filter when following `nextCursor`, and start from the first page when changing filters. Unknown or repeated action values return 400.
 
+Use `actorUserId` to filter by the UUID of the user who performed the action. It can be combined with `action`. A valid actor ID with no matching events returns an empty page. Malformed or repeated actor IDs return 400.
+
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/audit-events/{eventId}` returns one event with the same fields as a list item. It requires the workspace admin role, disables caching, and returns 404 when the event does not exist in the authorized workspace. A malformed event ID returns 400.
 
 Audit event responses include `previousRole` and `newRole`. New membership role-change events populate both fields. Earlier role-change events and other actions return null for both.

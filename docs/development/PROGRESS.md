@@ -424,6 +424,12 @@ Added an admin-only lookup by audit event ID in the authorized organization and 
 
 ## Phase 2 · Audit role transitions
 
+**Status** · Committed and pushed in 5761c6c
+
+Added previous and new role fields to audit events and a PostgreSQL constraint for new writes. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51957746731) applied the migration and passed the role-transition tests with zero skips.
+
+## Phase 2 · Audit actor filtering
+
 **Status** · Ready for review
 
-Added previous and new role fields to audit events and a PostgreSQL constraint for new writes. Embedded PostgreSQL verified that the migration preserved earlier events, new role-change records include both roles and PostgreSQL rejects incomplete new transitions. Hosted verification is pending.
+Added an actor ID filter to workspace audit history. Embedded PostgreSQL verified combined actor and action filtering, paginated results, empty matches, invalid actor IDs and tenant isolation. Hosted verification is pending.

@@ -54,6 +54,8 @@ export class WorkspaceAuditController {
     @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
     @Query('cursor') cursor?: string,
     @Query('action') action?: string,
+    @Query('actorUserId', new ParseUUIDPipe({ optional: true }))
+    actorUserId?: string,
   ) {
     const scope = request[authorizedWorkspace];
     if (!scope) {
@@ -67,7 +69,7 @@ export class WorkspaceAuditController {
       scope,
       page.cursor,
       page.fetchLimit,
-      action,
+      { action, actorUserId },
     );
     return makeWorkspacePage(events, limit, (event) => event.id);
   }

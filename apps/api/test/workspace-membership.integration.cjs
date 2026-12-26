@@ -546,6 +546,58 @@ test(
       );
       assert.equal(admins.length, 1);
       const adminCookie = admins[0].user_id === admin ? cookie : targetCookie;
+      const actorHistory = () => history(organization, adminCookie);
+      const actorEventId = await id(
+        `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+         VALUES ($1, $2, $3, 'credential.created', 'credential', gen_random_uuid(), gen_random_uuid()) RETURNING id`,
+        [organization, workspace, target],
+      );
+      const byTarget = await actorHistory()
+        .query({ actorUserId: target })
+        .expect(200);
+      assert.ok(byTarget.body.items.length > 0);
+      assert.ok(
+        byTarget.body.items.every((event) => event.actorUserId === target),
+      );
+      const combined = await actorHistory()
+        .query({ actorUserId: target, action: 'credential.created' })
+        .expect(200);
+      assert.deepEqual(
+        combined.body.items.map((event) => event.id),
+        [actorEventId],
+      );
+      const adminGrantQuery = {
+        actorUserId: admin,
+        action: 'membership.granted',
+        limit: 1,
+      };
+      const firstGrant = await actorHistory()
+        .query(adminGrantQuery)
+        .expect(200);
+      assert.ok(firstGrant.body.nextCursor);
+      const secondGrant = await actorHistory()
+        .query({ ...adminGrantQuery, cursor: firstGrant.body.nextCursor })
+        .expect(200);
+      assert.equal(secondGrant.body.nextCursor, null);
+      const adminGrants = [...firstGrant.body.items, ...secondGrant.body.items];
+      assert.equal(new Set(adminGrants.map((event) => event.id)).size, 2);
+      assert.ok(
+        adminGrants.every(
+          (event) =>
+            event.actorUserId === admin &&
+            event.action === 'membership.granted',
+        ),
+      );
+      await actorHistory()
+        .query({ actorUserId: outsider })
+        .expect(200, { items: [], nextCursor: null });
+      await actorHistory().query({ actorUserId: 'invalid' }).expect(400);
+      await actorHistory()
+        .query({ actorUserId: [admin, target] })
+        .expect(400);
+      await history(otherOrganization, adminCookie)
+        .query({ actorUserId: admin })
+        .expect(404);
       const query = { action: 'membership.role_changed', limit: 1 };
       const firstRoleEvent = await history(organization, adminCookie)
         .query(query)
