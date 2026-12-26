@@ -16,7 +16,7 @@ The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as
 
 The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` for the next page. Workspaces are ordered by grant time and workspace ID, newest first. Invalid pagination returns 400.
 
-`GET /api/v1/workspaces/{workspaceId}` returns the same workspace fields and the caller's current role for a single workspace. It requires an active session, returns 400 for a malformed ID, and returns 404 for a workspace the caller cannot access.
+`GET /api/v1/workspaces/{workspaceId}` returns the workspace fields, the caller's current role and a `permissions` array of allowed action names. It requires an active session, returns 400 for a malformed ID, and returns 404 for a workspace the caller cannot access. Clients can use the permissions to render controls. Protected API requests still check the current grant.
 
 ## Workspace membership
 

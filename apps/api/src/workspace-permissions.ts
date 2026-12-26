@@ -30,6 +30,14 @@ const allowedRoles: Record<WorkspaceAction, readonly WorkspaceRole[]> = {
   'cancel-run': ['operator'],
 };
 
+export function listWorkspacePermissions(
+  role: WorkspaceRole,
+): WorkspaceAction[] {
+  return (Object.keys(allowedRoles) as WorkspaceAction[]).filter((action) =>
+    allowedRoles[action].includes(role),
+  );
+}
+
 export function canPerformWorkspaceAction(
   scope: WorkspaceScope,
   grant: WorkspaceGrant | null,

@@ -253,7 +253,16 @@ test(
       await organizationWorkspaces(organization).expect(200, visible.body);
       await details(workspace)
         .expect('Cache-Control', 'no-store')
-        .expect(200, visible.body.items[0]);
+        .expect(200, {
+          ...visible.body.items[0],
+          permissions: ['edit-draft', 'test-draft'],
+        });
+      const adminDetails = await details(workspace, cookie).expect(200);
+      assert.deepEqual(adminDetails.body.permissions, [
+        'manage-memberships',
+        'manage-credentials',
+        'read-audit',
+      ]);
       await details(otherWorkspace).set('X-User-Id', admin).expect(404);
       assert.deepEqual(
         visible.body.items.map(({ workspaceId, role }) => ({
@@ -369,6 +378,13 @@ test(
       const changedRole = await changeRole()
         .send({ role: 'operator' })
         .expect(200, { userId: target, role: 'operator' });
+      const updatedDetails = await details(workspace).expect(200);
+      assert.equal(updatedDetails.body.role, 'operator');
+      assert.deepEqual(updatedDetails.body.permissions, [
+        'publish-workflow',
+        'read-runs',
+        'cancel-run',
+      ]);
       assert.equal(
         (await postgres.findWorkspaceGrant(targetScope)).role,
         'operator',

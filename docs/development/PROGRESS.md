@@ -400,6 +400,12 @@ Added an admin-only role change endpoint for existing workspace members. The upd
 
 ## Phase 2 · Last workspace admin protection
 
+**Status** · Committed and pushed in 975badb
+
+Serialized membership API mutations per workspace and rechecked the actor's permission before writing. Removing or demoting the last admin returns 409. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51956438256) verified that concurrent demotions left one admin and recorded a single role-change event.
+
+## Phase 2 · Effective workspace permissions
+
 **Status** · Ready for review
 
-Serialized membership API mutations per workspace and rechecked the actor's permission before writing. Removing or demoting the last admin returns 409. Embedded PostgreSQL verified the API behavior. Hosted verification with independent database connections is pending.
+Added effective action names to workspace details using the API's existing role policy. Embedded PostgreSQL verified the response for admin, editor and operator and confirmed that a role change updates the returned permissions. Hosted verification is pending.

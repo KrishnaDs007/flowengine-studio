@@ -18,6 +18,7 @@ import {
   type SessionRequest,
 } from './session-authentication.guard';
 import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
+import { listWorkspacePermissions } from './workspace-permissions';
 
 @Controller('workspaces')
 export class WorkspaceDiscoveryController {
@@ -42,7 +43,10 @@ export class WorkspaceDiscoveryController {
     if (!workspace) {
       throw new NotFoundException();
     }
-    return workspace;
+    return {
+      ...workspace,
+      permissions: listWorkspacePermissions(workspace.role),
+    };
   }
 
   @Get()
