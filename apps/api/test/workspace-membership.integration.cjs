@@ -430,6 +430,8 @@ test(
         'operator',
       );
       const revoked = await remove().expect(204);
+      await history(organization, targetCookie).expect(404);
+      await eventDetails(existingEvent.id, targetCookie).expect(404);
       await organizationWorkspaces(organization).expect(200, {
         items: [],
         nextCursor: null,
@@ -561,6 +563,15 @@ test(
         [organization, target],
       );
       await post().send({ userId: target, role: 'admin' }).expect(201);
+      const auditPage = await history(organization, targetCookie)
+        .query({ limit: 1 })
+        .expect(200);
+      assert.ok(auditPage.body.nextCursor);
+      const auditedEvent = auditPage.body.items[0];
+      await eventDetails(auditedEvent.id, targetCookie).expect(
+        200,
+        auditedEvent,
+      );
       const results = await Promise.all([
         changeRole(organization, cookie, admin).send({ role: 'editor' }),
         changeRole(organization, targetCookie, target).send({ role: 'editor' }),
@@ -575,7 +586,19 @@ test(
       );
       assert.equal(admins.length, 1);
       const adminCookie = admins[0].user_id === admin ? cookie : targetCookie;
+      const demotedCookie = admins[0].user_id === admin ? targetCookie : cookie;
+      await history(organization, demotedCookie)
+        .query({ cursor: auditPage.body.nextCursor })
+        .expect(403);
+      await eventDetails(auditedEvent.id, demotedCookie).expect(403);
       const actorHistory = () => history(organization, adminCookie);
+      await actorHistory()
+        .query({ cursor: auditPage.body.nextCursor })
+        .expect(200);
+      await eventDetails(auditedEvent.id, adminCookie).expect(
+        200,
+        auditedEvent,
+      );
       const auditRequestId = randomUUID();
       const actorEventId = await id(
         `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)

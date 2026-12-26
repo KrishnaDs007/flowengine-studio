@@ -55,6 +55,8 @@ Use `targetType` to filter by the kind of record affected. Supported values are 
 
 Audit event responses include `previousRole` and `newRole`. New membership role-change events populate both fields. Earlier role-change events and other actions return null for both.
 
+Every audit read checks the current workspace grant, including requests with a previously issued cursor. A current member without audit permission receives 403. A revoked grant returns 404.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

@@ -454,6 +454,12 @@ Added an audit target UUID filter with a tenant-scoped index. [Hosted PostgreSQL
 
 ## Phase 2 · Audit target type filtering
 
+**Status** · Committed and pushed in 2022b3e
+
+Added filtering by audited target type. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51973804393) passed the live target-type filtering and cursor pagination assertions with zero skips.
+
+## Phase 2 · Audit access after membership changes
+
 **Status** · Ready for review
 
-Added an audit target type filter based on the target types defined by the audit writer. Hosted verification is pending.
+Added integration coverage for audit reads after promotion, demotion, and revocation. Covered use of an existing cursor after demotion and verified that the remaining administrator can still read the same event. Hosted verification is pending.
