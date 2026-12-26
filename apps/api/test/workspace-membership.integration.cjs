@@ -8,21 +8,21 @@ const {
   SessionIssuanceService,
 } = require('../dist/session-issuance.service.js');
 
-async function verifyCursorPrecision(list, page, id) {
+async function verifyCursorPrecision(list, page, id, count = 2) {
   const encode = (timestamp) =>
     Buffer.from(`${timestamp}|${id}`).toString('base64url');
   assert.equal(page.nextCursor, encode('2026-01-01T00:00:00.000000Z'));
 
-  // Both stored rows precede this cursor by one microsecond.
+  // The stored rows precede this cursor by one microsecond.
   const exact = await list()
     .query({ cursor: encode('2026-01-01T00:00:00.000001Z') })
     .expect(200);
-  assert.equal(exact.body.items.length, 2);
+  assert.equal(exact.body.items.length, count);
 
   const legacy = await list()
     .query({ cursor: encode('2026-01-01T00:00:00.000Z') })
     .expect(200);
-  assert.equal(legacy.body.items.length, 1);
+  assert.equal(legacy.body.items.length, count - 1);
 }
 
 test(
@@ -323,6 +323,48 @@ test(
         (await postgres.findWorkspaceGrant(targetScope)).role,
         'editor',
       );
+      const changeRole = (
+        org = organization,
+        sessionCookie = cookie,
+        user = target,
+      ) =>
+        request(app.getHttpServer())
+          .patch(`${path(org)}/${user}`)
+          .set('Origin', origin)
+          .set('Cookie', sessionCookie);
+      await changeRole(otherOrganization)
+        .send({ role: 'operator' })
+        .expect(404);
+      await changeRole(organization, targetCookie)
+        .send({ role: 'admin' })
+        .expect(403);
+      await changeRole(organization, cookie, outsider)
+        .send({ role: 'operator' })
+        .expect(404);
+      await changeRole().send({ role: 'editor' }).expect(409);
+      const failedRoleAudit = t.mock.method(
+        postgres,
+        'appendWorkspaceAuditEvent',
+        async () => {
+          throw new Error('Audit write failed');
+        },
+      );
+      try {
+        await changeRole().send({ role: 'operator' }).expect(500);
+      } finally {
+        failedRoleAudit.mock.restore();
+      }
+      assert.equal(
+        (await postgres.findWorkspaceGrant(targetScope)).role,
+        'editor',
+      );
+      const changedRole = await changeRole()
+        .send({ role: 'operator' })
+        .expect(200, { userId: target, role: 'operator' });
+      assert.equal(
+        (await postgres.findWorkspaceGrant(targetScope)).role,
+        'operator',
+      );
       const revoked = await remove().expect(204);
       await organizationWorkspaces(organization).expect(200, {
         items: [],
@@ -353,6 +395,7 @@ test(
         [
           expectedEvent('membership.granted', granted),
           expectedEvent('membership.revoked', revoked),
+          expectedEvent('membership.role_changed', changedRole),
         ],
       );
 
@@ -366,18 +409,26 @@ test(
         .expect('Cache-Control', 'no-store');
       assert.equal(first.body.items.length, 1);
       assert.ok(first.body.nextCursor);
-      await verifyCursorPrecision(history, first.body, first.body.items[0].id);
+      await verifyCursorPrecision(
+        history,
+        first.body,
+        first.body.items[0].id,
+        3,
+      );
       const second = await history()
-        .query({ limit: 1, cursor: first.body.nextCursor })
+        .query({ limit: 2, cursor: first.body.nextCursor })
         .expect(200);
-      assert.equal(second.body.items.length, 1);
+      assert.equal(second.body.items.length, 2);
       assert.equal(second.body.nextCursor, null);
       assert.ok(first.body.items[0].id > second.body.items[0].id);
       assert.deepEqual(
-        [first.body.items[0].requestId, second.body.items[0].requestId].sort(),
+        [...first.body.items, ...second.body.items]
+          .map((event) => event.requestId)
+          .sort(),
         [
           granted.headers['x-request-id'],
           revoked.headers['x-request-id'],
+          changedRole.headers['x-request-id'],
         ].sort(),
       );
       await history().query({ cursor: 'invalid' }).expect(400);

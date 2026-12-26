@@ -18,6 +18,10 @@ const auditActions = {
     permission: 'manage-memberships',
     targetType: 'user',
   },
+  'membership.role_changed': {
+    permission: 'manage-memberships',
+    targetType: 'user',
+  },
   'credential.created': {
     permission: 'manage-credentials',
     targetType: 'credential',

@@ -13,6 +13,7 @@ import {
   Param,
   ParseUUIDPipe,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -31,12 +32,14 @@ import {
 } from './workspace-permission.guard';
 import { workspaceRoles, type WorkspaceRole } from './workspace-permissions';
 
-class GrantWorkspaceMembership {
-  @IsUUID()
-  userId!: string;
-
+class WorkspaceRoleInput {
   @IsIn(workspaceRoles)
   role!: WorkspaceRole;
+}
+
+class GrantWorkspaceMembership extends WorkspaceRoleInput {
+  @IsUUID()
+  userId!: string;
 }
 
 @Controller('organizations/:organizationId/workspaces/:workspaceId/memberships')
@@ -107,6 +110,49 @@ export class WorkspaceMembershipController {
           }
           throw error;
         }
+      },
+    );
+  }
+
+  @Patch(':userId')
+  @RequireWorkspacePermission('manage-memberships')
+  async changeRole(
+    @Req() request: WorkspaceRequest,
+    @Res({ passthrough: true }) response: ServerResponse,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Body() input: WorkspaceRoleInput,
+  ) {
+    return this.audit.runMutation(
+      request,
+      response,
+      'membership.role_changed',
+      async (transaction, scope) => {
+        const key = [scope.organizationId, scope.workspaceId, userId];
+        const { rows: current } = await transaction.query<{
+          role: WorkspaceRole;
+        }>(
+          `SELECT role FROM workspace_memberships
+           WHERE organization_id = $1 AND workspace_id = $2 AND user_id = $3
+           FOR UPDATE`,
+          key,
+        );
+        if (!current[0]) {
+          throw new NotFoundException();
+        }
+        if (current[0].role === input.role) {
+          throw new ConflictException();
+        }
+        const { rows } = await transaction.query<{
+          userId: string;
+          role: WorkspaceRole;
+        }>(
+          `UPDATE workspace_memberships SET role = $4
+           WHERE organization_id = $1 AND workspace_id = $2 AND user_id = $3
+           RETURNING user_id AS "userId", role`,
+          [...key, input.role],
+        );
+        const membership = rows[0];
+        return { result: membership, targetId: membership.userId };
       },
     );
   }

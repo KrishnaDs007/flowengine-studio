@@ -26,9 +26,10 @@ Membership routes require an active session and the workspace admin role. Mutati
 | --- | --- |
 | GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | Optional `limit` and `cursor`. Returns 200 with `items` and `nextCursor`. Each item contains `userId`, `role` and `createdAt`. |
 | POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships | JSON with `userId` and a `role` of `admin`, `editor` or `operator`. Returns 201 with `userId` and `role`. |
+| PATCH /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships/{userId} | JSON with the new `role`. Returns 200 with `userId` and `role`. |
 | DELETE /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/memberships/{userId} | Returns 204 after removing the workspace grant. |
 
-An existing grant returns 409 on POST. A missing organization membership on POST or missing workspace grant on DELETE returns 404. A workspace outside the actor's visible scope returns 404.
+An existing grant returns 409 on POST. Requesting the current role on PATCH returns 409. A missing organization membership on POST or a missing workspace grant on PATCH or DELETE returns 404. A workspace outside the actor's visible scope returns 404.
 
 Membership pages are newest-first, with user ID breaking timestamp ties. The default limit is 25 and the accepted range is 1 to 100. A null cursor marks the last page. Invalid pagination returns 400.
 

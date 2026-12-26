@@ -388,6 +388,12 @@ Added a details endpoint scoped to the authenticated user's current organization
 
 ## Phase 2 · Organization-scoped workspace listing
 
+**Status** · Committed and pushed in 9d79712
+
+Added a paginated list of the caller's workspace grants within one organization. The [hosted PostgreSQL workflow](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51955333753) passed the scoped listing and revocation checks with no skips.
+
+## Phase 2 · Audited workspace role changes
+
 **Status** · Ready for review
 
-Added a paginated list of the caller's workspace grants within one organization. The route distinguishes an empty page for organization members from an inaccessible organization. Hosted verification is pending.
+Added an admin-only role change endpoint for existing workspace members. The update and audit event share a transaction. Missing grants and unchanged roles are rejected before an audit event is written. Hosted verification is pending.
