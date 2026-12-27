@@ -466,6 +466,12 @@ Added audit access regression coverage after promotion, demotion, and revocation
 
 ## Phase 2 · Audit isolation between workspaces
 
-**Status** · Ready for review
+**Status** · Committed and pushed in 23d16d2
 
-Added coverage for audit lists and detail lookups in two workspaces within the same organization. The fixture gives the same administrator access to both workspaces and creates events with matching filter values. Hosted verification is pending.
+Added coverage for audit lists and detail lookups in two workspaces within the same organization. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52052908975) applied the migrations and passed the isolation assertions with zero skips. [Hosted Python checks](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52052909003) passed for the same commit.
+
+## Phase 2 · Handoff
+
+**Status** · Documentation ready for review
+
+Recorded the delivered foundations and remaining PR and main-branch checks in the [roadmap](ROADMAP.md#phase-2-handoff). The audit batch is available on `feat/audit_schema`. Main-branch verification remains pending.

@@ -25,3 +25,13 @@ Later phases cover billing, marketplace, enterprise controls and advanced AI fea
 5. Add GitHub Actions with a frozen install and required checks on PRs. Perform a clean Windows checkout smoke run and Linux CI run using the same Node and pnpm pins. Update [progress](PROGRESS.md) with commands and outcomes.
 
 App frameworks, authentication, migrations and execution code belong to their implementation phases. Introduce a workspace package only when its boundary has a consumer.
+
+## Phase 2 handoff
+
+- API foundations covered versioned routes, request IDs, validation, error responses, and request logging. See [API conventions](../api/API-CONVENTIONS.md).
+- Identity and access covered OIDC login, server-side sessions, browser mutation protection, tenant discovery, and workspace grants. See the [API contract](../api/CONTRACT.md).
+- Workspace audit covered transactional membership events, role transitions, filtered history, and isolated event reads. See the [database design](../architecture/DATABASE-DESIGN.md).
+
+The final audit batch passed hosted Python and PostgreSQL/Redis checks on `feat/audit_schema`. Review and merge the audit batch through the normal PR workflow, including the JavaScript checks, then verify the resulting `main` run before handing off to Phase 3. See the [progress log](PROGRESS.md) for the verified commit and runs.
+
+Phase 3 starts with tenant-scoped workflow drafts, graph validation, and immutable published versions. Run execution, credentials, and audit retention remain follow-up work.
