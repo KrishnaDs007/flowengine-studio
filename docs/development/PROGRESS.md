@@ -502,6 +502,12 @@ Added advisory graph diagnostics. [Hosted PostgreSQL CI](https://github.com/Kris
 
 ## Phase 3 · Immutable workflow version persistence
 
+**Status** · Committed and pushed in 6e65ea5
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52061586026) applied the version migration and passed tenant isolation and immutability assertions.
+
+## Phase 3 · Workflow publishing
+
 **Status** · Ready for review
 
-Added tenant-scoped, numbered workflow versions with immutable graph snapshots and source draft revision provenance. The publish route is planned. Hosted verification is pending.
+Added operator-only publishing with an expected draft revision, structural graph checks, and atomic version and audit persistence. Hosted verification is pending.

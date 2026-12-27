@@ -510,6 +510,87 @@ test(
       );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
+      const publishDraft = (
+        org = organization,
+        ws = workspace,
+        sessionCookie = targetCookie,
+      ) =>
+        request(app.getHttpServer())
+          .post(`${workflowPath(org, ws)}/${draft.workflowId}/versions`)
+          .set('Cookie', sessionCookie)
+          .set('Origin', origin);
+      await publishDraft(organization, workspace, cookie)
+        .send({ expectedRevision: 2 })
+        .expect(403);
+      // Keep immutable version fixtures inside a transaction that is rolled back.
+      await database.query('BEGIN');
+      const publishTransaction = t.mock.method(
+        postgres,
+        'withTransaction',
+        async (work) => {
+          await database.query('SAVEPOINT publish_request');
+          try {
+            const result = await work(database);
+            await database.query('RELEASE SAVEPOINT publish_request');
+            return result;
+          } catch (error) {
+            await database.query('ROLLBACK TO SAVEPOINT publish_request');
+            await database.query('RELEASE SAVEPOINT publish_request');
+            throw error;
+          }
+        },
+      );
+      try {
+        await publishDraft(otherOrganization, otherWorkspace, cookie)
+          .send({ expectedRevision: 2 })
+          .expect(404);
+        await publishDraft().send({ expectedRevision: 1 }).expect(409);
+        const version = await publishDraft()
+          .send({ expectedRevision: 2 })
+          .expect(201);
+        assert.equal(version.body.number, 1);
+        assert.equal(version.body.sourceDraftRevision, 2);
+        const snapshot = await database.query(
+          'SELECT graph FROM workflow_versions WHERE organization_id = $1 AND workspace_id = $2 AND id = $3',
+          [organization, workspace, version.body.versionId],
+        );
+        assert.deepEqual(snapshot.rows, [{ graph: savedDraft.graph }]);
+        const audit = await database.query(
+          'SELECT actor_user_id, target_id, request_id FROM audit_events WHERE organization_id = $1 AND workspace_id = $2 AND action = $3',
+          [organization, workspace, 'workflow.published'],
+        );
+        assert.deepEqual(audit.rows, [
+          {
+            actor_user_id: target,
+            target_id: draft.workflowId,
+            request_id: version.headers['x-request-id'],
+          },
+        ]);
+        const failedAudit = t.mock.method(
+          postgres,
+          'appendWorkspaceAuditEvent',
+          async () => {
+            throw new Error('Audit write failed');
+          },
+        );
+        try {
+          await publishDraft().send({ expectedRevision: 2 }).expect(500);
+        } finally {
+          failedAudit.mock.restore();
+        }
+        const nextVersion = await publishDraft()
+          .send({ expectedRevision: 2 })
+          .expect(201);
+        assert.equal(nextVersion.body.number, 2);
+        await database.query(
+          'UPDATE workflow_drafts SET graph = \'{"nodes":[],"edges":[]}\' WHERE workflow_id = $1',
+          [draft.workflowId],
+        );
+        await publishDraft().send({ expectedRevision: 2 }).expect(422);
+      } finally {
+        publishTransaction.mock.restore();
+        await database.query('ROLLBACK');
+      }
       assert.deepEqual(updatedDetails.body.permissions, [
         'publish-workflow',
         'read-runs',

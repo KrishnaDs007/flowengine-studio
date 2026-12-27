@@ -73,12 +73,15 @@ Saves require a positive integer revision and a graph object with `nodes` and `e
 
 Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, and directed cycles. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array. Trigger rules, node contracts, and typed port compatibility are planned for publish and draft testing.
 
+## Workflow publishing
+
+`POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires a workspace operator, an active session, and the trusted browser origin. Send `expectedRevision` to publish that draft as a new immutable version. Success returns 201 with `versionId`, `number`, and `sourceDraftRevision`. A missing scoped draft returns 404, a stale revision returns 409, and an empty graph or a graph with structural diagnostics returns 422. The version and its audit event commit together. Trigger rules and node and port contract validation remain planned.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |
 | GET /api/v1/workspaces/{workspaceId}/workflows | Cursor and limit. 200 with items and nextCursor. |
-| POST /api/v1/workspaces/{workspaceId}/workflows/{id}/versions | Expected revision. 201 with immutable version ID and number. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/runs | Source is published version ID or draft revision, plus input and Idempotency-Key. 202 with run ID and status URL. |
 | POST /api/v1/webhooks/{triggerId} | Signed raw body and delivery identity. 202 with accepted run ID. |
 | GET /api/v1/workspaces/{workspaceId}/runs | Filters for workflow and state, cursor and limit. 200 with summaries. |
