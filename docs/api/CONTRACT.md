@@ -59,14 +59,36 @@ Every audit read checks the current workspace grant, including requests with a p
 
 Audit reads return events only from the workspace in the URL, even when the caller administers multiple workspaces in the same organization.
 
+## Workflow drafts
+
+These routes require an active session and the workspace editor role. Creation and saves require the trusted browser origin. Successful responses disable caching. A missing draft or a draft outside the requested workspace returns 404.
+
+| Method and path | Input and success |
+| --- | --- |
+| POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows | JSON with a nonblank `name`. Returns 201 with `workflowId`, the trimmed `name`, `revision` set to 1, and an empty `graph` with `nodes` and `edges` arrays. |
+| GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | Returns 200 with the same fields. |
+| PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | JSON with `expectedRevision` and the replacement `graph`. Returns 200 with the updated draft, incremented revision, and `diagnostics`. A revision conflict returns 409. |
+
+Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid request shapes return 400. A rejected save leaves the stored graph and revision intact. Graph diagnostics are advisory and allow editors to save incomplete drafts.
+
+Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, directed cycles, and trigger and node-contract violations. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array.
+
+The initial node types are `trigger.manual` and `output.result`, both with numeric `contractVersion` 1 and an object-valued `config`. Edges name an output on the source node through `sourcePortId` and an input on the target node through `targetPortId`. Port IDs are case-sensitive and types must match. Draft saves report unknown ports, incompatible types, and nodes unreachable from the trigger through compatible connections. A publishable graph has exactly one trigger and no incoming edges to that trigger. Additional node types are planned.
+
+| Node type | Inputs | Outputs |
+| --- | --- | --- |
+| `trigger.manual` | None | `payload` (JSON), `requestId` (string) |
+| `output.result` | `value` (JSON), `label` (string) | None |
+
+## Workflow publishing
+
+`POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires a workspace operator, an active session, and the trusted browser origin. Send `expectedRevision` to publish that draft as a new immutable version. Success returns 201 with `versionId`, `number`, and `sourceDraftRevision`. A missing scoped draft returns 404, a stale revision returns 409, and a graph with diagnostics returns 422. The version and its audit event commit together.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |
 | GET /api/v1/workspaces/{workspaceId}/workflows | Cursor and limit. 200 with items and nextCursor. |
-| POST /api/v1/workspaces/{workspaceId}/workflows | Name. 201 with workflow ID and initial draft revision. |
-| PUT /api/v1/workspaces/{workspaceId}/workflows/{id}/draft | Expected revision and complete graph. 200 with new revision and validation diagnostics. |
-| POST /api/v1/workspaces/{workspaceId}/workflows/{id}/versions | Expected revision. 201 with immutable version ID and number. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/runs | Source is published version ID or draft revision, plus input and Idempotency-Key. 202 with run ID and status URL. |
 | POST /api/v1/webhooks/{triggerId} | Signed raw body and delivery identity. 202 with accepted run ID. |
 | GET /api/v1/workspaces/{workspaceId}/runs | Filters for workflow and state, cursor and limit. 200 with summaries. |

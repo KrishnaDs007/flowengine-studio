@@ -1,10 +1,12 @@
 # ADR 0006 — Workflow versioning
 
-Status: Proposed for Phase 0 review.
+Status: Accepted for Phase 3.
 
 ## Decision
 
 Use mutable revisioned drafts and immutable numbered published snapshots. Draft tests use private immutable snapshots.
+
+Phase 3 stores each published graph and its source draft revision in a tenant-scoped version row. PostgreSQL protects version rows from mutation. Publishing locks the workflow and records the snapshot and audit event in one transaction. Private draft-test snapshots are planned.
 
 ## Trade-offs and consequences
 

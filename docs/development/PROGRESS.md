@@ -472,6 +472,54 @@ Added coverage for audit lists and detail lookups in two workspaces within the s
 
 ## Phase 2 · Handoff
 
-**Status** · Documentation ready for review
+**Status** · Merged in daeb17d
 
-Recorded the delivered foundations and remaining PR and main-branch checks in the [roadmap](ROADMAP.md#phase-2-handoff). The audit batch is available on `feat/audit_schema`. Main-branch verification remains pending.
+Recorded the delivered foundations in the [roadmap](ROADMAP.md#phase-2-handoff). [PR #20](https://github.com/KrishnaDs007/flowengine-studio/pull/20) merged the audit batch. [JavaScript](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52053793669), [Python](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52053793627), and [infrastructure](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52053793613) checks passed on the merge commit.
+
+## Phase 3 · Tenant-scoped workflow draft persistence
+
+**Status** · Committed and pushed in 8cc1077
+
+Added workflow and draft tables with composite tenant references. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52057402451) applied the migration and passed the tenancy suite.
+
+## Phase 3 · Workflow draft create and read routes
+
+**Status** · Committed and pushed in 2395b09
+
+Added editor-only creation and retrieval of workflow drafts. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52058968606) verified draft creation, reads, and workspace isolation with zero skips.
+
+## Phase 3 · Revision-checked workflow draft saves
+
+**Status** · Committed and pushed in 00961bf
+
+Added editor-only draft saves that atomically compare the expected revision and replace the graph. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52059686300) passed live competing-save and workspace-isolation assertions with zero skips.
+
+## Phase 3 · Workflow draft graph diagnostics
+
+**Status** · Committed and pushed in a7a2e52
+
+Added advisory graph diagnostics. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52060230763) passed the live test for saving and retrieving an incomplete draft with diagnostics.
+
+## Phase 3 · Immutable workflow version persistence
+
+**Status** · Committed and pushed in 6e65ea5
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52061586026) applied the version migration and passed tenant isolation and immutability assertions.
+
+## Phase 3 · Workflow publishing
+
+**Status** · Committed and pushed in 87aa072
+
+Added operator-only publishing with atomic version and audit persistence. The dependency fixes followed in 4be3547. [Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52063160531) passed the publish and rollback assertions and the Redis smoke job.
+
+## Phase 3 · Trigger and node-contract validation
+
+**Status** · Committed and pushed in 903ce5e
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52063576840) passed live publish validation, including rejection of an unsupported node-contract version.
+
+## Phase 3 · Typed ports and graph reachability
+
+**Status** · Ready for review
+
+Added directional port validation, exact type matching, and reachability from the trigger through compatible edges. Hosted verification is pending.

@@ -32,6 +32,6 @@ App frameworks, authentication, migrations and execution code belong to their im
 - Identity and access covered OIDC login, server-side sessions, browser mutation protection, tenant discovery, and workspace grants. See the [API contract](../api/CONTRACT.md).
 - Workspace audit covered transactional membership events, role transitions, filtered history, and isolated event reads. See the [database design](../architecture/DATABASE-DESIGN.md).
 
-The final audit batch passed hosted Python and PostgreSQL/Redis checks on `feat/audit_schema`. Review and merge the audit batch through the normal PR workflow, including the JavaScript checks, then verify the resulting `main` run before handing off to Phase 3. See the [progress log](PROGRESS.md) for the verified commit and runs.
+The final audit batch merged through PR #20. JavaScript, Python, and PostgreSQL/Redis checks passed on the merge commit before Phase 3 started. See the [progress log](PROGRESS.md) for the verified commit and runs.
 
 Phase 3 starts with tenant-scoped workflow drafts, graph validation, and immutable published versions. Run execution, credentials, and audit retention remain follow-up work.

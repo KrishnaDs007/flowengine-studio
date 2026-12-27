@@ -249,6 +249,117 @@ test(
       assert.deepEqual(await events(), []);
 
       const granted = await post().send(grant).expect(201, grant);
+      const workflowPath = (org, ws) =>
+        `/api/v1/organizations/${org}/workspaces/${ws}/workflows`;
+      const createWorkflow = (sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .post(workflowPath(organization, workspace))
+          .set('Cookie', sessionCookie);
+      await createWorkflow().send({ name: 'Report' }).expect(403);
+      await createWorkflow(cookie)
+        .set('Origin', origin)
+        .send({ name: 'Report' })
+        .expect(403);
+      await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: ' ' })
+        .expect(400);
+      await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: 'Report', workspaceId: otherWorkspace })
+        .expect(400);
+      const createdWorkflow = await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: ' Daily report ' })
+        .expect(201);
+      const draft = {
+        workflowId: createdWorkflow.body.workflowId,
+        name: 'Daily report',
+        revision: 1,
+        graph: { nodes: [], edges: [] },
+      };
+      assert.deepEqual(createdWorkflow.body, draft);
+      const readDraft = (org, ws, workflowId, sessionCookie) =>
+        request(app.getHttpServer())
+          .get(`${workflowPath(org, ws)}/${workflowId}/draft`)
+          .set('Cookie', sessionCookie);
+      await readDraft(organization, workspace, draft.workflowId, targetCookie)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, draft);
+      await readDraft(
+        organization,
+        workspace,
+        randomUUID(),
+        targetCookie,
+      ).expect(404);
+      await readDraft(organization, workspace, 'invalid', targetCookie).expect(
+        400,
+      );
+      const saveDraft = (ws = workspace, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .put(`${workflowPath(organization, ws)}/${draft.workflowId}/draft`)
+          .set('Cookie', sessionCookie);
+      const originalSave = { expectedRevision: 1, graph: draft.graph };
+      await saveDraft().send(originalSave).expect(403);
+      await saveDraft(workspace, cookie)
+        .set('Origin', origin)
+        .send(originalSave)
+        .expect(403);
+      await saveDraft()
+        .set('Origin', origin)
+        .send({ ...originalSave, expectedRevision: 0 })
+        .expect(400);
+      await saveDraft()
+        .set('Origin', origin)
+        .send({ ...originalSave, graph: { nodes: [] } })
+        .expect(400);
+      const manualTrigger = (id) => ({
+        id,
+        type: 'trigger.manual',
+        contractVersion: 1,
+        config: {},
+      });
+      const candidates = ['first', 'second'].map((id) => ({
+        nodes: [
+          manualTrigger(id),
+          {
+            id: 'result',
+            type: 'output.result',
+            contractVersion: 1,
+            config: {},
+          },
+        ],
+        edges: [
+          {
+            id: 'link',
+            sourceNodeId: id,
+            targetNodeId: 'result',
+            sourcePortId: 'payload',
+            targetPortId: 'value',
+          },
+        ],
+      }));
+      const saves = await Promise.all(
+        candidates.map((graph) =>
+          saveDraft()
+            .set('Origin', origin)
+            .send({ expectedRevision: 1, graph }),
+        ),
+      );
+      assert.deepEqual(
+        saves.map((response) => response.status).sort(),
+        [200, 409],
+      );
+      const winner = saves.findIndex((response) => response.status === 200);
+      const savedDraft = { ...draft, revision: 2, graph: candidates[winner] };
+      assert.deepEqual(saves[winner].body, { ...savedDraft, diagnostics: [] });
+      assert.equal(saves[winner].headers['cache-control'], 'no-store');
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        targetCookie,
+      ).expect(200, savedDraft);
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
@@ -421,6 +532,108 @@ test(
       );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
+      const publishDraft = (
+        org = organization,
+        ws = workspace,
+        sessionCookie = targetCookie,
+      ) =>
+        request(app.getHttpServer())
+          .post(`${workflowPath(org, ws)}/${draft.workflowId}/versions`)
+          .set('Cookie', sessionCookie)
+          .set('Origin', origin);
+      await publishDraft(organization, workspace, cookie)
+        .send({ expectedRevision: 2 })
+        .expect(403);
+      // Keep immutable version fixtures inside a transaction that is rolled back.
+      await database.query('BEGIN');
+      const publishTransaction = t.mock.method(
+        postgres,
+        'withTransaction',
+        async (work) => {
+          await database.query('SAVEPOINT publish_request');
+          try {
+            const result = await work(database);
+            await database.query('RELEASE SAVEPOINT publish_request');
+            return result;
+          } catch (error) {
+            await database.query('ROLLBACK TO SAVEPOINT publish_request');
+            await database.query('RELEASE SAVEPOINT publish_request');
+            throw error;
+          }
+        },
+      );
+      try {
+        await publishDraft(otherOrganization, otherWorkspace, cookie)
+          .send({ expectedRevision: 2 })
+          .expect(404);
+        await publishDraft().send({ expectedRevision: 1 }).expect(409);
+        const version = await publishDraft()
+          .send({ expectedRevision: 2 })
+          .expect(201);
+        assert.equal(version.body.number, 1);
+        assert.equal(version.body.sourceDraftRevision, 2);
+        const snapshot = await database.query(
+          'SELECT graph FROM workflow_versions WHERE organization_id = $1 AND workspace_id = $2 AND id = $3',
+          [organization, workspace, version.body.versionId],
+        );
+        assert.deepEqual(snapshot.rows, [{ graph: savedDraft.graph }]);
+        const audit = await database.query(
+          'SELECT actor_user_id, target_id, request_id FROM audit_events WHERE organization_id = $1 AND workspace_id = $2 AND action = $3',
+          [organization, workspace, 'workflow.published'],
+        );
+        assert.deepEqual(audit.rows, [
+          {
+            actor_user_id: target,
+            target_id: draft.workflowId,
+            request_id: version.headers['x-request-id'],
+          },
+        ]);
+        const failedAudit = t.mock.method(
+          postgres,
+          'appendWorkspaceAuditEvent',
+          async () => {
+            throw new Error('Audit write failed');
+          },
+        );
+        try {
+          await publishDraft().send({ expectedRevision: 2 }).expect(500);
+        } finally {
+          failedAudit.mock.restore();
+        }
+        const nextVersion = await publishDraft()
+          .send({ expectedRevision: 2 })
+          .expect(201);
+        assert.equal(nextVersion.body.number, 2);
+        await database.query(
+          'UPDATE workflow_drafts SET graph = \'{"nodes":[],"edges":[]}\' WHERE workflow_id = $1',
+          [draft.workflowId],
+        );
+        await publishDraft().send({ expectedRevision: 2 }).expect(422);
+        for (const edges of [
+          [],
+          [{ ...savedDraft.graph.edges[0], sourcePortId: 'requestId' }],
+        ]) {
+          await database.query(
+            'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
+            [draft.workflowId, JSON.stringify({ ...savedDraft.graph, edges })],
+          );
+          await publishDraft().send({ expectedRevision: 2 }).expect(422);
+        }
+        await database.query(
+          'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
+          [
+            draft.workflowId,
+            JSON.stringify({
+              nodes: [{ ...manualTrigger('start'), contractVersion: 2 }],
+              edges: [],
+            }),
+          ],
+        );
+        await publishDraft().send({ expectedRevision: 2 }).expect(422);
+      } finally {
+        publishTransaction.mock.restore();
+        await database.query('ROLLBACK');
+      }
       assert.deepEqual(updatedDetails.body.permissions, [
         'publish-workflow',
         'read-runs',
@@ -791,12 +1004,82 @@ test(
       await eventDetails(siblingEvent, adminCookie).expect(404);
       await siblingAudit(actorEventId).expect(404);
       await siblingAudit(siblingEvent).expect(200, siblingPage.body.items[0]);
+      const demotedUser = admins[0].user_id === admin ? target : admin;
+      await database.query(
+        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'editor')",
+        [organization, siblingWorkspace, demotedUser],
+      );
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(200, savedDraft);
+      await readDraft(
+        organization,
+        siblingWorkspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(404);
+      await saveDraft(siblingWorkspace, demotedCookie)
+        .set('Origin', origin)
+        .send({ expectedRevision: 2, graph: draft.graph })
+        .expect(404);
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(200, savedDraft);
+      const incompleteGraph = {
+        nodes: [manualTrigger('start'), { id: 'unknown', type: 'unknown' }],
+        edges: [
+          { id: 'unfinished', sourceNodeId: 'start', targetNodeId: 'missing' },
+        ],
+      };
+      const incompleteDraft = {
+        ...savedDraft,
+        revision: 3,
+        graph: incompleteGraph,
+      };
+      await saveDraft(workspace, demotedCookie)
+        .set('Origin', origin)
+        .send({ expectedRevision: 2, graph: incompleteGraph })
+        .expect(200, {
+          ...incompleteDraft,
+          diagnostics: [
+            {
+              code: 'MISSING_EDGE_ENDPOINT',
+              edgeId: 'unfinished',
+              message: 'The edge must connect two existing nodes.',
+            },
+            {
+              code: 'UNSUPPORTED_NODE_TYPE',
+              nodeId: 'unknown',
+              message: 'The node type is not supported.',
+            },
+          ],
+        });
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(200, incompleteDraft);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(
           Boolean,
         );
         if (workspaces.length) {
+          await database.query(
+            'DELETE FROM workflow_drafts WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
+          await database.query(
+            'DELETE FROM workflows WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
           await database.query(
             'DELETE FROM audit_events WHERE workspace_id = ANY($1::uuid[])',
             [workspaces],

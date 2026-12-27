@@ -1,0 +1,186 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Req,
+  Res,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { IsInt, IsObject, IsString, Matches, Max, Min } from 'class-validator';
+import { DatabaseError } from 'pg';
+import type { ServerResponse } from 'node:http';
+import { PostgresService } from './postgres.service';
+import { validateWorkflowDraftGraph } from './workflow-graph-validation';
+import { WorkspaceAuditWriter } from './workspace-audit-writer';
+import {
+  authorizedWorkspace,
+  RequireWorkspacePermission,
+  type WorkspaceRequest,
+} from './workspace-permission.guard';
+
+class CreateWorkflowInput {
+  @IsString()
+  @Matches(/^[^\0]*[^\s\0][^\0]*$/u)
+  name!: string;
+}
+
+class ExpectedDraftRevision {
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expectedRevision!: number;
+}
+
+class SaveWorkflowDraftInput extends ExpectedDraftRevision {
+  @IsObject()
+  graph!: Record<string, unknown>;
+}
+
+@Controller('organizations/:organizationId/workspaces/:workspaceId/workflows')
+export class WorkflowDraftController {
+  constructor(
+    private readonly postgres: PostgresService,
+    private readonly audit: WorkspaceAuditWriter,
+  ) {}
+
+  @Post()
+  @RequireWorkspacePermission('edit-draft')
+  @Header('Cache-Control', 'no-store')
+  async create(
+    @Req() request: WorkspaceRequest,
+    @Body() input: CreateWorkflowInput,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    return this.postgres.createWorkflowDraft(scope, input.name.trim());
+  }
+
+  @Get(':workflowId/draft')
+  @RequireWorkspacePermission('edit-draft')
+  @Header('Cache-Control', 'no-store')
+  async get(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const draft = await this.postgres.findWorkflowDraft(scope, workflowId);
+    if (!draft) {
+      throw new NotFoundException();
+    }
+    return draft;
+  }
+
+  @Put(':workflowId/draft')
+  @RequireWorkspacePermission('edit-draft')
+  @Header('Cache-Control', 'no-store')
+  async save(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Body() input: SaveWorkflowDraftInput,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const { nodes, edges } = input.graph;
+    if (!Array.isArray(nodes) || !Array.isArray(edges)) {
+      throw new BadRequestException();
+    }
+    const result = await this.postgres
+      .saveWorkflowDraft(scope, workflowId, input.expectedRevision, input.graph)
+      .catch((error: unknown) => {
+        if (
+          error instanceof DatabaseError &&
+          ['22P05', '22P02'].includes(error.code ?? '')
+        ) {
+          throw new BadRequestException();
+        }
+        throw error;
+      });
+    if (!result) {
+      throw new NotFoundException();
+    }
+    if (!result.draft) {
+      throw new ConflictException();
+    }
+    return {
+      ...result.draft,
+      diagnostics: validateWorkflowDraftGraph(nodes, edges),
+    };
+  }
+
+  @Post(':workflowId/versions')
+  @RequireWorkspacePermission('publish-workflow')
+  @Header('Cache-Control', 'no-store')
+  async publish(
+    @Req() request: WorkspaceRequest,
+    @Res({ passthrough: true }) response: ServerResponse,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Body() input: ExpectedDraftRevision,
+  ) {
+    return this.audit.runMutation(
+      request,
+      response,
+      'workflow.published',
+      async (transaction, scope) => {
+        const key = [scope.organizationId, scope.workspaceId, workflowId];
+        // Keep the draft stable and serialize version allocation for this workflow.
+        const { rows: drafts } = await transaction.query<{
+          revision: number;
+          graph: Record<string, unknown>;
+        }>(
+          `SELECT draft.revision, draft.graph
+         FROM workflows AS workflow
+         JOIN workflow_drafts AS draft
+           ON (draft.organization_id, draft.workspace_id, draft.workflow_id) =
+              (workflow.organization_id, workflow.workspace_id, workflow.id)
+         WHERE workflow.organization_id = $1 AND workflow.workspace_id = $2 AND workflow.id = $3
+         FOR NO KEY UPDATE OF workflow FOR SHARE OF draft`,
+          key,
+        );
+        const draft = drafts[0];
+        if (!draft) {
+          throw new NotFoundException();
+        }
+        if (draft.revision !== input.expectedRevision) {
+          throw new ConflictException();
+        }
+        const { nodes, edges } = draft.graph;
+        if (
+          !Array.isArray(nodes) ||
+          !Array.isArray(edges) ||
+          validateWorkflowDraftGraph(nodes, edges).length > 0
+        ) {
+          throw new UnprocessableEntityException();
+        }
+        const { rows } = await transaction.query<{
+          versionId: string;
+          number: number;
+          sourceDraftRevision: number;
+        }>(
+          `INSERT INTO workflow_versions (organization_id, workspace_id, workflow_id, number, source_draft_revision, graph)
+         SELECT $1, $2, $3, COALESCE(MAX(number), 0) + 1, $4, $5::jsonb
+         FROM workflow_versions
+         WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3
+         RETURNING id AS "versionId", number, source_draft_revision AS "sourceDraftRevision"`,
+          [...key, draft.revision, JSON.stringify(draft.graph)],
+        );
+        return { result: rows[0], targetId: workflowId };
+      },
+    );
+  }
+}
