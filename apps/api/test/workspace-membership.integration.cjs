@@ -320,8 +320,24 @@ test(
         config: {},
       });
       const candidates = ['first', 'second'].map((id) => ({
-        nodes: [manualTrigger(id)],
-        edges: [],
+        nodes: [
+          manualTrigger(id),
+          {
+            id: 'result',
+            type: 'output.result',
+            contractVersion: 1,
+            config: {},
+          },
+        ],
+        edges: [
+          {
+            id: 'link',
+            sourceNodeId: id,
+            targetNodeId: 'result',
+            sourcePortId: 'payload',
+            targetPortId: 'value',
+          },
+        ],
       }));
       const saves = await Promise.all(
         candidates.map((graph) =>
@@ -593,6 +609,16 @@ test(
           [draft.workflowId],
         );
         await publishDraft().send({ expectedRevision: 2 }).expect(422);
+        for (const edges of [
+          [],
+          [{ ...savedDraft.graph.edges[0], sourcePortId: 'requestId' }],
+        ]) {
+          await database.query(
+            'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
+            [draft.workflowId, JSON.stringify({ ...savedDraft.graph, edges })],
+          );
+          await publishDraft().send({ expectedRevision: 2 }).expect(422);
+        }
         await database.query(
           'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
           [

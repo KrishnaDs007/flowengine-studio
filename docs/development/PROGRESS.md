@@ -514,6 +514,12 @@ Added operator-only publishing with atomic version and audit persistence. The de
 
 ## Phase 3 · Trigger and node-contract validation
 
+**Status** · Committed and pushed in 903ce5e
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52063576840) passed live publish validation, including rejection of an unsupported node-contract version.
+
+## Phase 3 · Typed ports and graph reachability
+
 **Status** · Ready for review
 
-Added the initial manual-trigger and result-output contracts. Draft saves report contract and trigger diagnostics, and publishing rejects graphs with those diagnostics. Hosted verification is pending.
+Added directional port validation, exact type matching, and reachability from the trigger through compatible edges. Hosted verification is pending.

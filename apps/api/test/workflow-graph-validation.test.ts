@@ -29,7 +29,18 @@ describe('workflow node contracts', () => {
     expect(
       validateWorkflowDraftGraph(
         [trigger, output],
-        [edge('link', 'start', 'end')],
+        [
+          {
+            ...edge('data', 'start', 'end'),
+            sourcePortId: 'payload',
+            targetPortId: 'value',
+          },
+          {
+            ...edge('label', 'start', 'end'),
+            sourcePortId: 'requestId',
+            targetPortId: 'label',
+          },
+        ],
       ),
     ).toEqual([]);
   });
@@ -41,6 +52,47 @@ describe('workflow node contracts', () => {
     expect(
       validateWorkflowDraftGraph([trigger, { ...trigger, id: 'another' }], []),
     ).toMatchObject([{ code: 'TRIGGER_COUNT' }]);
+  });
+
+  it('finds missing, wrong-direction, and incompatible ports', () => {
+    expect(
+      validateWorkflowDraftGraph(
+        [trigger, output],
+        [
+          { ...edge('missing', 'start', 'end'), targetPortId: 'value' },
+          {
+            ...edge('direction', 'start', 'end'),
+            sourcePortId: 'payload',
+            targetPortId: 'payload',
+          },
+          {
+            ...edge('type', 'start', 'end'),
+            sourcePortId: 'requestId',
+            targetPortId: 'value',
+          },
+        ],
+      ),
+    ).toMatchObject([
+      { code: 'UNKNOWN_SOURCE_PORT', edgeId: 'missing' },
+      { code: 'UNKNOWN_TARGET_PORT', edgeId: 'direction' },
+      { code: 'INCOMPATIBLE_PORT_TYPES', edgeId: 'type' },
+      { code: 'UNREACHABLE_NODE', nodeId: 'end' },
+    ]);
+  });
+
+  it('reports disconnected nodes even when another node is reachable', () => {
+    expect(
+      validateWorkflowDraftGraph(
+        [trigger, output, { ...output, id: 'detached' }],
+        [
+          {
+            ...edge('link', 'start', 'end'),
+            sourcePortId: 'payload',
+            targetPortId: 'value',
+          },
+        ],
+      ),
+    ).toMatchObject([{ code: 'UNREACHABLE_NODE', nodeId: 'detached' }]);
   });
 
   it('reports incompatible node contracts, invalid config and incoming trigger edges', () => {

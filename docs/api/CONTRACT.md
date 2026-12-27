@@ -73,7 +73,12 @@ Saves require a positive integer revision and a graph object with `nodes` and `e
 
 Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, directed cycles, and trigger and node-contract violations. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array.
 
-The initial node types are `trigger.manual` and `output.result`, both with numeric `contractVersion` 1 and an object-valued `config`. A publishable graph has exactly one trigger, and no edge targets it. Typed ports, reachability checks, and additional node types are planned.
+The initial node types are `trigger.manual` and `output.result`, both with numeric `contractVersion` 1 and an object-valued `config`. Edges name an output on the source node through `sourcePortId` and an input on the target node through `targetPortId`. Port IDs are case-sensitive and types must match. Draft saves report unknown ports, incompatible types, and nodes unreachable from the trigger through compatible connections. A publishable graph has exactly one trigger and no incoming edges to that trigger. Additional node types are planned.
+
+| Node type | Inputs | Outputs |
+| --- | --- | --- |
+| `trigger.manual` | None | `payload` (JSON), `requestId` (string) |
+| `output.result` | `value` (JSON), `label` (string) | None |
 
 ## Workflow publishing
 

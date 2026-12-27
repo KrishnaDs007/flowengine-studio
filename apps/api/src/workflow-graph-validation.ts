@@ -11,11 +11,45 @@ const messages = {
   INVALID_NODE_CONFIG: 'Node configuration must be an object.',
   TRIGGER_COUNT: 'The graph must have exactly one trigger.',
   TRIGGER_HAS_INPUT: 'An edge cannot target a trigger.',
+  UNKNOWN_SOURCE_PORT: 'The edge must name an output port on its source node.',
+  UNKNOWN_TARGET_PORT: 'The edge must name an input port on its target node.',
+  INCOMPATIBLE_PORT_TYPES: 'The source and target port types must match.',
+  UNREACHABLE_NODE: 'The node must be reachable from the trigger.',
 } as const;
 
-const nodeContracts = new Map<string, { version: number; trigger: boolean }>([
-  ['trigger.manual', { version: 1, trigger: true }],
-  ['output.result', { version: 1, trigger: false }],
+type PortType = 'json' | 'string';
+type NodeContract = {
+  version: number;
+  trigger: boolean;
+  inputs: ReadonlyMap<string, PortType>;
+  outputs: ReadonlyMap<string, PortType>;
+};
+
+const nodeContracts = new Map<string, NodeContract>([
+  [
+    'trigger.manual',
+    {
+      version: 1,
+      trigger: true,
+      inputs: new Map(),
+      outputs: new Map([
+        ['payload', 'json'],
+        ['requestId', 'string'],
+      ]),
+    },
+  ],
+  [
+    'output.result',
+    {
+      version: 1,
+      trigger: false,
+      inputs: new Map([
+        ['value', 'json'],
+        ['label', 'string'],
+      ]),
+      outputs: new Map(),
+    },
+  ],
 ]);
 
 type Diagnostic = {
@@ -126,6 +160,7 @@ export function validateWorkflowDraftGraph(
   const diagnostics = validateWorkflowGraph(nodes, edges);
   const triggers = new Set<string>();
   const nodeIds = new Set<string>();
+  const contracts = new Map<string, NodeContract>();
   for (const node of nodes) {
     if (!isRecord(node) || !isId(node.id) || nodeIds.has(node.id)) {
       continue;
@@ -151,6 +186,8 @@ export function validateWorkflowDraftGraph(
         message: messages.UNSUPPORTED_NODE_CONTRACT,
         nodeId,
       });
+    } else {
+      contracts.set(nodeId, contract);
     }
     if (!isRecord(node.config)) {
       diagnostics.push({
@@ -166,18 +203,86 @@ export function validateWorkflowDraftGraph(
       message: messages.TRIGGER_COUNT,
     });
   }
+  const connections = new Map<string, Set<string>>();
   for (const edge of edges) {
     if (
-      isRecord(edge) &&
-      isId(edge.id) &&
-      typeof edge.targetNodeId === 'string' &&
-      triggers.has(edge.targetNodeId)
+      !isRecord(edge) ||
+      !isId(edge.id) ||
+      !isId(edge.sourceNodeId) ||
+      !isId(edge.targetNodeId)
     ) {
+      continue;
+    }
+    const { id: edgeId, sourceNodeId, targetNodeId } = edge;
+    if (triggers.has(targetNodeId)) {
       diagnostics.push({
         code: 'TRIGGER_HAS_INPUT',
         message: messages.TRIGGER_HAS_INPUT,
-        edgeId: edge.id,
+        edgeId,
       });
+      continue;
+    }
+    const source = contracts.get(sourceNodeId);
+    const target = contracts.get(targetNodeId);
+    if (!source || !target) {
+      continue;
+    }
+    const output =
+      typeof edge.sourcePortId === 'string'
+        ? source.outputs.get(edge.sourcePortId)
+        : undefined;
+    const input =
+      typeof edge.targetPortId === 'string'
+        ? target.inputs.get(edge.targetPortId)
+        : undefined;
+    if (!output) {
+      diagnostics.push({
+        code: 'UNKNOWN_SOURCE_PORT',
+        message: messages.UNKNOWN_SOURCE_PORT,
+        edgeId,
+      });
+    }
+    if (!input) {
+      diagnostics.push({
+        code: 'UNKNOWN_TARGET_PORT',
+        message: messages.UNKNOWN_TARGET_PORT,
+        edgeId,
+      });
+    }
+    if (!output || !input) {
+      continue;
+    }
+    if (output !== input) {
+      diagnostics.push({
+        code: 'INCOMPATIBLE_PORT_TYPES',
+        message: messages.INCOMPATIBLE_PORT_TYPES,
+        edgeId,
+      });
+      continue;
+    }
+    let targets = connections.get(sourceNodeId);
+    if (!targets) {
+      targets = new Set();
+      connections.set(sourceNodeId, targets);
+    }
+    targets.add(targetNodeId);
+  }
+  const [trigger] = triggers;
+  if (triggers.size === 1 && contracts.has(trigger)) {
+    const reachable = new Set([trigger]);
+    for (const nodeId of reachable) {
+      for (const target of connections.get(nodeId) ?? []) {
+        reachable.add(target);
+      }
+    }
+    for (const nodeId of contracts.keys()) {
+      if (!reachable.has(nodeId)) {
+        diagnostics.push({
+          code: 'UNREACHABLE_NODE',
+          message: messages.UNREACHABLE_NODE,
+          nodeId,
+        });
+      }
     }
   }
   return diagnostics;
