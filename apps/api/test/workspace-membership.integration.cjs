@@ -295,6 +295,49 @@ test(
       await readDraft(organization, workspace, 'invalid', targetCookie).expect(
         400,
       );
+      const saveDraft = (ws = workspace, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .put(`${workflowPath(organization, ws)}/${draft.workflowId}/draft`)
+          .set('Cookie', sessionCookie);
+      const originalSave = { expectedRevision: 1, graph: draft.graph };
+      await saveDraft().send(originalSave).expect(403);
+      await saveDraft(workspace, cookie)
+        .set('Origin', origin)
+        .send(originalSave)
+        .expect(403);
+      await saveDraft()
+        .set('Origin', origin)
+        .send({ ...originalSave, expectedRevision: 0 })
+        .expect(400);
+      await saveDraft()
+        .set('Origin', origin)
+        .send({ ...originalSave, graph: { nodes: [] } })
+        .expect(400);
+      const candidates = [
+        { nodes: [{ id: 'first' }], edges: [] },
+        { nodes: [{ id: 'second' }], edges: [] },
+      ];
+      const saves = await Promise.all(
+        candidates.map((graph) =>
+          saveDraft()
+            .set('Origin', origin)
+            .send({ expectedRevision: 1, graph }),
+        ),
+      );
+      assert.deepEqual(
+        saves.map((response) => response.status).sort(),
+        [200, 409],
+      );
+      const winner = saves.findIndex((response) => response.status === 200);
+      const savedDraft = { ...draft, revision: 2, graph: candidates[winner] };
+      assert.deepEqual(saves[winner].body, savedDraft);
+      assert.equal(saves[winner].headers['cache-control'], 'no-store');
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        targetCookie,
+      ).expect(200, savedDraft);
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
@@ -847,13 +890,23 @@ test(
         workspace,
         draft.workflowId,
         demotedCookie,
-      ).expect(200, draft);
+      ).expect(200, savedDraft);
       await readDraft(
         organization,
         siblingWorkspace,
         draft.workflowId,
         demotedCookie,
       ).expect(404);
+      await saveDraft(siblingWorkspace, demotedCookie)
+        .set('Origin', origin)
+        .send({ expectedRevision: 2, graph: draft.graph })
+        .expect(404);
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(200, savedDraft);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(

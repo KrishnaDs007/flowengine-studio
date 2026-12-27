@@ -111,6 +111,43 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0] ?? null;
   }
 
+  async saveWorkflowDraft(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    workflowId: string,
+    expectedRevision: number,
+    graph: Record<string, unknown>,
+  ): Promise<{ draft: WorkflowDraft | null } | undefined> {
+    const { rows } = await this.getPool().query<{
+      draft: WorkflowDraft | null;
+    }>(
+      `WITH updated AS (
+         UPDATE workflow_drafts
+         SET graph = $5::jsonb, revision = revision + 1, updated_at = CURRENT_TIMESTAMP
+         WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3
+           AND revision = $4 AND revision < 2147483647
+         RETURNING workflow_id, revision, graph
+       )
+       SELECT CASE WHEN updated.workflow_id IS NOT NULL THEN jsonb_build_object(
+         'workflowId', updated.workflow_id, 'name', workflow.name,
+         'revision', updated.revision, 'graph', updated.graph
+       ) END AS draft
+       FROM workflow_drafts AS draft
+       JOIN workflows AS workflow
+         ON (workflow.organization_id, workflow.workspace_id, workflow.id) =
+            (draft.organization_id, draft.workspace_id, draft.workflow_id)
+       LEFT JOIN updated ON updated.workflow_id = draft.workflow_id
+       WHERE draft.organization_id = $1 AND draft.workspace_id = $2 AND draft.workflow_id = $3`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        expectedRevision,
+        JSON.stringify(graph),
+      ],
+    );
+    return rows[0];
+  }
+
   async findWorkspaceGrant(
     scope: WorkspaceScope,
   ): Promise<WorkspaceGrant | null> {

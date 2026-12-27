@@ -18,7 +18,7 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 | credentials, credential_versions | Workspace scope, encrypted payload and wrapped key metadata. Keep secret values out of graphs. |
 | audit_events, usage counters | Tenant-scoped audit metadata and atomic quota counters. |
 
-Workflows reference a workspace by organization ID and workspace ID. A draft references its workflow by both scope fields and the workflow ID. The draft key enforces one mutable draft per workflow, with a default revision of 1 and an empty JSON graph. The create route inserts the workflow and its draft in one atomic SQL statement. The planned save route will check the expected revision when writing changes.
+Workflows reference a workspace by organization ID and workspace ID. A draft references its workflow by both scope fields and the workflow ID. The draft key enforces one mutable draft per workflow, with a default revision of 1 and an empty JSON graph. The create route inserts the workflow and its draft in one atomic SQL statement. The save route replaces the graph and increments the revision in a single update scoped by tenant, workflow ID, and expected revision.
 
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. The admin membership list uses organization and workspace predicates and an index ordered by membership creation time and user ID. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 

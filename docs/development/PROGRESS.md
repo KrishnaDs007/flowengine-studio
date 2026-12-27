@@ -484,6 +484,12 @@ Added workflow and draft tables with composite tenant references. [Hosted Postgr
 
 ## Phase 3 · Workflow draft create and read routes
 
+**Status** · Committed and pushed in 2395b09
+
+Added editor-only creation and retrieval of workflow drafts. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52058968606) verified draft creation, reads, and workspace isolation with zero skips.
+
+## Phase 3 · Revision-checked workflow draft saves
+
 **Status** · Ready for review
 
-Added editor-only draft creation and retrieval under an organization and workspace URL. Revision-checked saves and graph validation are planned. Hosted verification is pending.
+Added editor-only draft saves that compare the expected revision and atomically replace the graph. Added integration assertions for competing saves and workspace isolation. Hosted verification is pending.

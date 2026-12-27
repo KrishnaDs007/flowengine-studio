@@ -61,19 +61,21 @@ Audit reads return events only from the workspace in the URL, even when the call
 
 ## Workflow drafts
 
-Both routes require an active session and the workspace editor role. Creation requires the trusted browser origin. Responses disable caching. A draft outside the requested workspace returns 404.
+These routes require an active session and the workspace editor role. Creation and saves require the trusted browser origin. Successful responses disable caching. A missing draft or a draft outside the requested workspace returns 404.
 
 | Method and path | Input and success |
 | --- | --- |
 | POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows | JSON with a nonblank `name`. Returns 201 with `workflowId`, the trimmed `name`, `revision` set to 1, and an empty `graph` with `nodes` and `edges` arrays. |
 | GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | Returns 200 with the same fields. |
+| PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | JSON with `expectedRevision` and the replacement `graph`. Returns 200 with the updated draft and incremented revision. A revision conflict returns 409. |
+
+Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid inputs return 400. A rejected save leaves the stored graph and revision intact. Graph semantics and validation diagnostics are planned.
 
 ## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |
 | GET /api/v1/workspaces/{workspaceId}/workflows | Cursor and limit. 200 with items and nextCursor. |
-| PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | Expected revision and complete graph. 200 with new revision and validation diagnostics. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/versions | Expected revision. 201 with immutable version ID and number. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/runs | Source is published version ID or draft revision, plus input and Idempotency-Key. 202 with run ID and status URL. |
 | POST /api/v1/webhooks/{triggerId} | Signed raw body and delivery identity. 202 with accepted run ID. |

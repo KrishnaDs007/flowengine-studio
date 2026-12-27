@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -8,9 +10,11 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
-import { IsString, Matches } from 'class-validator';
+import { IsInt, IsObject, IsString, Matches, Max, Min } from 'class-validator';
+import { DatabaseError } from 'pg';
 import { PostgresService } from './postgres.service';
 import {
   authorizedWorkspace,
@@ -22,6 +26,16 @@ class CreateWorkflowInput {
   @IsString()
   @Matches(/^[^\0]*[^\s\0][^\0]*$/u)
   name!: string;
+}
+
+class SaveWorkflowDraftInput {
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expectedRevision!: number;
+
+  @IsObject()
+  graph!: Record<string, unknown>;
 }
 
 @Controller('organizations/:organizationId/workspaces/:workspaceId/workflows')
@@ -58,5 +72,43 @@ export class WorkflowDraftController {
       throw new NotFoundException();
     }
     return draft;
+  }
+
+  @Put(':workflowId/draft')
+  @RequireWorkspacePermission('edit-draft')
+  @Header('Cache-Control', 'no-store')
+  async save(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Body() input: SaveWorkflowDraftInput,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    if (
+      !Array.isArray(input.graph.nodes) ||
+      !Array.isArray(input.graph.edges)
+    ) {
+      throw new BadRequestException();
+    }
+    const result = await this.postgres
+      .saveWorkflowDraft(scope, workflowId, input.expectedRevision, input.graph)
+      .catch((error: unknown) => {
+        if (
+          error instanceof DatabaseError &&
+          ['22P05', '22P02'].includes(error.code ?? '')
+        ) {
+          throw new BadRequestException();
+        }
+        throw error;
+      });
+    if (!result) {
+      throw new NotFoundException();
+    }
+    if (!result.draft) {
+      throw new ConflictException();
+    }
+    return result.draft;
   }
 }
