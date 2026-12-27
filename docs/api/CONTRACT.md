@@ -57,6 +57,8 @@ Audit event responses include `previousRole` and `newRole`. New membership role-
 
 Every audit read checks the current workspace grant, including requests with a previously issued cursor. A current member without audit permission receives 403. A revoked grant returns 404.
 
+Audit reads return events only from the workspace in the URL, even when the caller administers multiple workspaces in the same organization.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

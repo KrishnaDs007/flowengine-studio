@@ -460,6 +460,12 @@ Added filtering by audited target type. [Hosted PostgreSQL CI](https://github.co
 
 ## Phase 2 · Audit access after membership changes
 
+**Status** · Committed and pushed in 2647b23
+
+Added audit access regression coverage after promotion, demotion, and revocation. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/51975147394) passed the live assertions with zero skips.
+
+## Phase 2 · Audit isolation between workspaces
+
 **Status** · Ready for review
 
-Added integration coverage for audit reads after promotion, demotion, and revocation. Covered use of an existing cursor after demotion and verified that the remaining administrator can still read the same event. Hosted verification is pending.
+Added coverage for audit lists and detail lookups in two workspaces within the same organization. The fixture gives the same administrator access to both workspaces and creates events with matching filter values. Hosted verification is pending.

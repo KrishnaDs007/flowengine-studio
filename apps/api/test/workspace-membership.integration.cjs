@@ -39,6 +39,7 @@ test(
     const organizations = [];
     let workspace;
     let otherWorkspace;
+    let siblingWorkspace;
 
     try {
       await app.init();
@@ -751,9 +752,50 @@ test(
         ).length,
         2,
       );
+
+      siblingWorkspace = await id(
+        "INSERT INTO workspaces (organization_id, name) VALUES ($1, 'Sibling workspace') RETURNING id",
+        [organization],
+      );
+      await database.query(
+        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'admin')",
+        [organization, siblingWorkspace, admins[0].user_id],
+      );
+      const siblingEvent = await id(
+        `INSERT INTO audit_events (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
+         SELECT organization_id, $1, actor_user_id, action, target_type, target_id, request_id
+         FROM audit_events WHERE organization_id = $2 AND workspace_id = $3 AND id = $4 RETURNING id`,
+        [siblingWorkspace, organization, workspace, actorEventId],
+      );
+      const siblingAuditPath = `/api/v1/organizations/${organization}/workspaces/${siblingWorkspace}/audit-events`;
+      const siblingAudit = (eventId) =>
+        request(app.getHttpServer())
+          .get(eventId ? `${siblingAuditPath}/${eventId}` : siblingAuditPath)
+          .set('Cookie', adminCookie);
+      const sharedFilters = {
+        action: 'credential.created',
+        actorUserId: target,
+        requestId: auditRequestId,
+        targetId: credentialEvents.body.items[0].targetId,
+        targetType: 'credential',
+      };
+      await actorHistory()
+        .query(sharedFilters)
+        .expect(200, credentialEvents.body);
+      const siblingPage = await siblingAudit().query(sharedFilters).expect(200);
+      assert.deepEqual(
+        siblingPage.body.items.map((event) => event.id),
+        [siblingEvent],
+      );
+      assert.equal(siblingPage.body.nextCursor, null);
+      await eventDetails(siblingEvent, adminCookie).expect(404);
+      await siblingAudit(actorEventId).expect(404);
+      await siblingAudit(siblingEvent).expect(200, siblingPage.body.items[0]);
     } finally {
       try {
-        const workspaces = [workspace, otherWorkspace].filter(Boolean);
+        const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(
+          Boolean,
+        );
         if (workspaces.length) {
           await database.query(
             'DELETE FROM audit_events WHERE workspace_id = ANY($1::uuid[])',
