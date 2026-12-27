@@ -52,13 +52,14 @@ model Workspace {
 }
 
 model Workflow {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String         @map("organization_id") @db.Uuid
-  workspaceId    String         @map("workspace_id") @db.Uuid
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  workspaceId    String            @map("workspace_id") @db.Uuid
   name           String
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  workspace      Workspace      @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace      Workspace         @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   draft          WorkflowDraft?
+  versions       WorkflowVersion[]
 
   @@unique([organizationId, workspaceId, id], map: "workflows_scope_id_key")
   @@map("workflows")
@@ -75,6 +76,21 @@ model WorkflowDraft {
 
   @@id([organizationId, workspaceId, workflowId])
   @@map("workflow_drafts")
+}
+
+model WorkflowVersion {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  workspaceId         String   @map("workspace_id") @db.Uuid
+  workflowId          String   @map("workflow_id") @db.Uuid
+  number              Int
+  sourceDraftRevision Int      @map("source_draft_revision")
+  graph               Json     @db.JsonB
+  publishedAt         DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  workflow            Workflow @relation(fields: [organizationId, workspaceId, workflowId], references: [organizationId, workspaceId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_versions_workflow_fkey")
+
+  @@unique([organizationId, workspaceId, workflowId, number], map: "workflow_versions_scope_number_key")
+  @@map("workflow_versions")
 }
 
 enum WorkspaceRole {

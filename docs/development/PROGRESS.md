@@ -496,6 +496,12 @@ Added editor-only draft saves that atomically compare the expected revision and 
 
 ## Phase 3 · Workflow draft graph diagnostics
 
+**Status** · Committed and pushed in a7a2e52
+
+Added advisory graph diagnostics. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52060230763) passed the live test for saving and retrieving an incomplete draft with diagnostics.
+
+## Phase 3 · Immutable workflow version persistence
+
 **Status** · Ready for review
 
-Added advisory diagnostics for malformed node and edge records, duplicate IDs, missing edge endpoints, and directed cycles. Draft saves continue to accept graphs with diagnostics. Hosted verification is pending.
+Added tenant-scoped, numbered workflow versions with immutable graph snapshots and source draft revision provenance. The publish route is planned. Hosted verification is pending.

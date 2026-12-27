@@ -20,6 +20,8 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 
 Workflows reference a workspace by organization ID and workspace ID. A draft references its workflow by both scope fields and the workflow ID. The draft key enforces one mutable draft per workflow, with a default revision of 1 and an empty JSON graph. The create route inserts the workflow and its draft in one atomic SQL statement. The save route replaces the graph and increments the revision in a single update scoped by tenant, workflow ID, and expected revision.
 
+Workflow versions store the graph, source draft revision, version number, and publication timestamp. A composite foreign key keeps each version in its workflow's tenant scope. Version numbers are unique within a workflow. A PostgreSQL trigger rejects updates, deletes, and truncation of the version table. The publish route and private draft-test snapshots are planned.
+
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. The admin membership list uses organization and workspace predicates and an index ordered by membership creation time and user ID. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 
 Workspace discovery starts from the authenticated user's workspace memberships and joins workspaces using both tenant identifiers. Its index is ordered by user ID, grant time and workspace ID for bounded cursor queries. Workspace details filter by workspace ID. The organization-scoped list checks organization membership and filters workspace grants by both user and organization.

@@ -6,6 +6,8 @@ Status: Proposed for Phase 0 review.
 
 Use mutable revisioned drafts and immutable numbered published snapshots. Draft tests use private immutable snapshots.
 
+Phase 3 stores each published graph and its source draft revision in a tenant-scoped version row. PostgreSQL protects version rows from mutation. Publishing and draft-test snapshots are planned.
+
 ## Trade-offs and consequences
 
 Runs stay reproducible at the graph and node contract level. Live credentials and external services can still change behavior. Preserve snapshot references and plan retention separately.
