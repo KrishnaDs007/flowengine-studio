@@ -472,6 +472,12 @@ Added coverage for audit lists and detail lookups in two workspaces within the s
 
 ## Phase 2 · Handoff
 
-**Status** · Documentation ready for review
+**Status** · Merged in daeb17d
 
-Recorded the delivered foundations and remaining PR and main-branch checks in the [roadmap](ROADMAP.md#phase-2-handoff). The audit batch is available on `feat/audit_schema`. Main-branch verification remains pending.
+Recorded the delivered foundations in the [roadmap](ROADMAP.md#phase-2-handoff). [PR #20](https://github.com/KrishnaDs007/flowengine-studio/pull/20) merged the audit batch. [JavaScript](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52053793669), [Python](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52053793627), and [infrastructure](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52053793613) checks passed on the merge commit.
+
+## Phase 3 · Tenant-scoped workflow draft persistence
+
+**Status** · Ready for review
+
+Added workflow and draft tables with composite tenant references, one draft per workflow, and default revision and graph values. Added database assertions to the tenancy suite. Workflow routes and revision-checked writes are planned.
