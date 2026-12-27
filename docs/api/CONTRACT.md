@@ -67,9 +67,11 @@ These routes require an active session and the workspace editor role. Creation a
 | --- | --- |
 | POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows | JSON with a nonblank `name`. Returns 201 with `workflowId`, the trimmed `name`, `revision` set to 1, and an empty `graph` with `nodes` and `edges` arrays. |
 | GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | Returns 200 with the same fields. |
-| PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | JSON with `expectedRevision` and the replacement `graph`. Returns 200 with the updated draft and incremented revision. A revision conflict returns 409. |
+| PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | JSON with `expectedRevision` and the replacement `graph`. Returns 200 with the updated draft, incremented revision, and `diagnostics`. A revision conflict returns 409. |
 
-Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid inputs return 400. A rejected save leaves the stored graph and revision intact. Graph semantics and validation diagnostics are planned.
+Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid request shapes return 400. A rejected save leaves the stored graph and revision intact. Graph diagnostics are advisory and allow editors to save incomplete drafts.
+
+Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, and directed cycles. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array. Trigger rules, node contracts, and typed port compatibility are planned for publish and draft testing.
 
 ## Planned workflow and run routes
 

@@ -490,6 +490,12 @@ Added editor-only creation and retrieval of workflow drafts. [Hosted PostgreSQL 
 
 ## Phase 3 · Revision-checked workflow draft saves
 
+**Status** · Committed and pushed in 00961bf
+
+Added editor-only draft saves that atomically compare the expected revision and replace the graph. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52059686300) passed live competing-save and workspace-isolation assertions with zero skips.
+
+## Phase 3 · Workflow draft graph diagnostics
+
 **Status** · Ready for review
 
-Added editor-only draft saves that compare the expected revision and atomically replace the graph. Added integration assertions for competing saves and workspace isolation. Hosted verification is pending.
+Added advisory diagnostics for malformed node and edge records, duplicate IDs, missing edge endpoints, and directed cycles. Draft saves continue to accept graphs with diagnostics. Hosted verification is pending.

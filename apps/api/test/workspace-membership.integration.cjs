@@ -330,7 +330,7 @@ test(
       );
       const winner = saves.findIndex((response) => response.status === 200);
       const savedDraft = { ...draft, revision: 2, graph: candidates[winner] };
-      assert.deepEqual(saves[winner].body, savedDraft);
+      assert.deepEqual(saves[winner].body, { ...savedDraft, diagnostics: [] });
       assert.equal(saves[winner].headers['cache-control'], 'no-store');
       await readDraft(
         organization,
@@ -907,6 +907,36 @@ test(
         draft.workflowId,
         demotedCookie,
       ).expect(200, savedDraft);
+      const incompleteGraph = {
+        nodes: [{ id: 'start' }],
+        edges: [
+          { id: 'unfinished', sourceNodeId: 'start', targetNodeId: 'missing' },
+        ],
+      };
+      const incompleteDraft = {
+        ...savedDraft,
+        revision: 3,
+        graph: incompleteGraph,
+      };
+      await saveDraft(workspace, demotedCookie)
+        .set('Origin', origin)
+        .send({ expectedRevision: 2, graph: incompleteGraph })
+        .expect(200, {
+          ...incompleteDraft,
+          diagnostics: [
+            {
+              code: 'MISSING_EDGE_ENDPOINT',
+              edgeId: 'unfinished',
+              message: 'The edge must connect two existing nodes.',
+            },
+          ],
+        });
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(200, incompleteDraft);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(

@@ -16,6 +16,7 @@ import {
 import { IsInt, IsObject, IsString, Matches, Max, Min } from 'class-validator';
 import { DatabaseError } from 'pg';
 import { PostgresService } from './postgres.service';
+import { validateWorkflowGraph } from './workflow-graph-validation';
 import {
   authorizedWorkspace,
   RequireWorkspacePermission,
@@ -86,10 +87,8 @@ export class WorkflowDraftController {
     if (!scope) {
       throw new ForbiddenException();
     }
-    if (
-      !Array.isArray(input.graph.nodes) ||
-      !Array.isArray(input.graph.edges)
-    ) {
+    const { nodes, edges } = input.graph;
+    if (!Array.isArray(nodes) || !Array.isArray(edges)) {
       throw new BadRequestException();
     }
     const result = await this.postgres
@@ -109,6 +108,9 @@ export class WorkflowDraftController {
     if (!result.draft) {
       throw new ConflictException();
     }
-    return result.draft;
+    return {
+      ...result.draft,
+      diagnostics: validateWorkflowGraph(nodes, edges),
+    };
   }
 }
