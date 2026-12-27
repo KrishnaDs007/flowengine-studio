@@ -19,7 +19,7 @@ import { IsInt, IsObject, IsString, Matches, Max, Min } from 'class-validator';
 import { DatabaseError } from 'pg';
 import type { ServerResponse } from 'node:http';
 import { PostgresService } from './postgres.service';
-import { validateWorkflowGraph } from './workflow-graph-validation';
+import { validateWorkflowDraftGraph } from './workflow-graph-validation';
 import { WorkspaceAuditWriter } from './workspace-audit-writer';
 import {
   authorizedWorkspace,
@@ -119,7 +119,7 @@ export class WorkflowDraftController {
     }
     return {
       ...result.draft,
-      diagnostics: validateWorkflowGraph(nodes, edges),
+      diagnostics: validateWorkflowDraftGraph(nodes, edges),
     };
   }
 
@@ -162,9 +162,8 @@ export class WorkflowDraftController {
         const { nodes, edges } = draft.graph;
         if (
           !Array.isArray(nodes) ||
-          nodes.length === 0 ||
           !Array.isArray(edges) ||
-          validateWorkflowGraph(nodes, edges).length > 0
+          validateWorkflowDraftGraph(nodes, edges).length > 0
         ) {
           throw new UnprocessableEntityException();
         }

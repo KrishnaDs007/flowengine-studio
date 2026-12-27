@@ -313,10 +313,16 @@ test(
         .set('Origin', origin)
         .send({ ...originalSave, graph: { nodes: [] } })
         .expect(400);
-      const candidates = [
-        { nodes: [{ id: 'first' }], edges: [] },
-        { nodes: [{ id: 'second' }], edges: [] },
-      ];
+      const manualTrigger = (id) => ({
+        id,
+        type: 'trigger.manual',
+        contractVersion: 1,
+        config: {},
+      });
+      const candidates = ['first', 'second'].map((id) => ({
+        nodes: [manualTrigger(id)],
+        edges: [],
+      }));
       const saves = await Promise.all(
         candidates.map((graph) =>
           saveDraft()
@@ -585,6 +591,17 @@ test(
         await database.query(
           'UPDATE workflow_drafts SET graph = \'{"nodes":[],"edges":[]}\' WHERE workflow_id = $1',
           [draft.workflowId],
+        );
+        await publishDraft().send({ expectedRevision: 2 }).expect(422);
+        await database.query(
+          'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
+          [
+            draft.workflowId,
+            JSON.stringify({
+              nodes: [{ ...manualTrigger('start'), contractVersion: 2 }],
+              edges: [],
+            }),
+          ],
         );
         await publishDraft().send({ expectedRevision: 2 }).expect(422);
       } finally {
@@ -989,7 +1006,7 @@ test(
         demotedCookie,
       ).expect(200, savedDraft);
       const incompleteGraph = {
-        nodes: [{ id: 'start' }],
+        nodes: [manualTrigger('start'), { id: 'unknown', type: 'unknown' }],
         edges: [
           { id: 'unfinished', sourceNodeId: 'start', targetNodeId: 'missing' },
         ],
@@ -1009,6 +1026,11 @@ test(
               code: 'MISSING_EDGE_ENDPOINT',
               edgeId: 'unfinished',
               message: 'The edge must connect two existing nodes.',
+            },
+            {
+              code: 'UNSUPPORTED_NODE_TYPE',
+              nodeId: 'unknown',
+              message: 'The node type is not supported.',
             },
           ],
         });

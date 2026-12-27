@@ -508,6 +508,12 @@ Added advisory graph diagnostics. [Hosted PostgreSQL CI](https://github.com/Kris
 
 ## Phase 3 · Workflow publishing
 
+**Status** · Committed and pushed in 87aa072
+
+Added operator-only publishing with atomic version and audit persistence. The dependency fixes followed in 4be3547. [Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52063160531) passed the publish and rollback assertions and the Redis smoke job.
+
+## Phase 3 · Trigger and node-contract validation
+
 **Status** · Ready for review
 
-Added operator-only publishing with an expected draft revision, structural graph checks, and atomic version and audit persistence. Hosted verification is pending.
+Added the initial manual-trigger and result-output contracts. Draft saves report contract and trigger diagnostics, and publishing rejects graphs with those diagnostics. Hosted verification is pending.

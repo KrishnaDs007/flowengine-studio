@@ -6,7 +6,17 @@ const messages = {
   DUPLICATE_EDGE_ID: 'Edge IDs must be unique.',
   MISSING_EDGE_ENDPOINT: 'The edge must connect two existing nodes.',
   GRAPH_CYCLE: 'The graph must not contain a directed cycle.',
+  UNSUPPORTED_NODE_TYPE: 'The node type is not supported.',
+  UNSUPPORTED_NODE_CONTRACT: 'The node contract version is not supported.',
+  INVALID_NODE_CONFIG: 'Node configuration must be an object.',
+  TRIGGER_COUNT: 'The graph must have exactly one trigger.',
+  TRIGGER_HAS_INPUT: 'An edge cannot target a trigger.',
 } as const;
+
+const nodeContracts = new Map<string, { version: number; trigger: boolean }>([
+  ['trigger.manual', { version: 1, trigger: true }],
+  ['output.result', { version: 1, trigger: false }],
+]);
 
 type Diagnostic = {
   code: keyof typeof messages;
@@ -105,6 +115,70 @@ export function validateWorkflowGraph(
   }
   if (ready.length !== vertices.size) {
     diagnostics.push({ code: 'GRAPH_CYCLE', message: messages.GRAPH_CYCLE });
+  }
+  return diagnostics;
+}
+
+export function validateWorkflowDraftGraph(
+  nodes: readonly unknown[],
+  edges: readonly unknown[],
+): Diagnostic[] {
+  const diagnostics = validateWorkflowGraph(nodes, edges);
+  const triggers = new Set<string>();
+  const nodeIds = new Set<string>();
+  for (const node of nodes) {
+    if (!isRecord(node) || !isId(node.id) || nodeIds.has(node.id)) {
+      continue;
+    }
+    const nodeId = node.id;
+    nodeIds.add(nodeId);
+    const contract =
+      typeof node.type === 'string' ? nodeContracts.get(node.type) : undefined;
+    if (!contract) {
+      diagnostics.push({
+        code: 'UNSUPPORTED_NODE_TYPE',
+        message: messages.UNSUPPORTED_NODE_TYPE,
+        nodeId,
+      });
+      continue;
+    }
+    if (contract.trigger) {
+      triggers.add(nodeId);
+    }
+    if (node.contractVersion !== contract.version) {
+      diagnostics.push({
+        code: 'UNSUPPORTED_NODE_CONTRACT',
+        message: messages.UNSUPPORTED_NODE_CONTRACT,
+        nodeId,
+      });
+    }
+    if (!isRecord(node.config)) {
+      diagnostics.push({
+        code: 'INVALID_NODE_CONFIG',
+        message: messages.INVALID_NODE_CONFIG,
+        nodeId,
+      });
+    }
+  }
+  if (triggers.size !== 1) {
+    diagnostics.push({
+      code: 'TRIGGER_COUNT',
+      message: messages.TRIGGER_COUNT,
+    });
+  }
+  for (const edge of edges) {
+    if (
+      isRecord(edge) &&
+      isId(edge.id) &&
+      typeof edge.targetNodeId === 'string' &&
+      triggers.has(edge.targetNodeId)
+    ) {
+      diagnostics.push({
+        code: 'TRIGGER_HAS_INPUT',
+        message: messages.TRIGGER_HAS_INPUT,
+        edgeId: edge.id,
+      });
+    }
   }
   return diagnostics;
 }

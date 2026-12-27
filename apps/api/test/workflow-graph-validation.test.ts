@@ -1,11 +1,65 @@
 import { describe, expect, it } from 'vitest';
-import { validateWorkflowGraph } from '../src/workflow-graph-validation';
+import {
+  validateWorkflowDraftGraph,
+  validateWorkflowGraph,
+} from '../src/workflow-graph-validation';
 
 const nodes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 const edge = (id: string, sourceNodeId: string, targetNodeId: string) => ({
   id,
   sourceNodeId,
   targetNodeId,
+});
+
+describe('workflow node contracts', () => {
+  const trigger = {
+    id: 'start',
+    type: 'trigger.manual',
+    contractVersion: 1,
+    config: {},
+  };
+  const output = {
+    id: 'end',
+    type: 'output.result',
+    contractVersion: 1,
+    config: {},
+  };
+
+  it('accepts the initial versioned contracts and one trigger', () => {
+    expect(
+      validateWorkflowDraftGraph(
+        [trigger, output],
+        [edge('link', 'start', 'end')],
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports missing and multiple triggers', () => {
+    expect(validateWorkflowDraftGraph([output], [])).toMatchObject([
+      { code: 'TRIGGER_COUNT' },
+    ]);
+    expect(
+      validateWorkflowDraftGraph([trigger, { ...trigger, id: 'another' }], []),
+    ).toMatchObject([{ code: 'TRIGGER_COUNT' }]);
+  });
+
+  it('reports incompatible node contracts, invalid config and incoming trigger edges', () => {
+    expect(
+      validateWorkflowDraftGraph(
+        [
+          { ...trigger, contractVersion: 2 },
+          { ...output, config: [] },
+          { id: 'custom', type: '__proto__' },
+        ],
+        [edge('back', 'end', 'start')],
+      ),
+    ).toMatchObject([
+      { code: 'UNSUPPORTED_NODE_CONTRACT', nodeId: 'start' },
+      { code: 'INVALID_NODE_CONFIG', nodeId: 'end' },
+      { code: 'UNSUPPORTED_NODE_TYPE', nodeId: 'custom' },
+      { code: 'TRIGGER_HAS_INPUT', edgeId: 'back' },
+    ]);
+  });
 });
 
 describe('workflow graph validation', () => {

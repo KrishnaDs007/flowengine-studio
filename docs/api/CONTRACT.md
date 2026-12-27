@@ -71,11 +71,13 @@ These routes require an active session and the workspace editor role. Creation a
 
 Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid request shapes return 400. A rejected save leaves the stored graph and revision intact. Graph diagnostics are advisory and allow editors to save incomplete drafts.
 
-Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, and directed cycles. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array. Trigger rules, node contracts, and typed port compatibility are planned for publish and draft testing.
+Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, directed cycles, and trigger and node-contract violations. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array.
+
+The initial node types are `trigger.manual` and `output.result`, both with numeric `contractVersion` 1 and an object-valued `config`. A publishable graph has exactly one trigger, and no edge targets it. Typed ports, reachability checks, and additional node types are planned.
 
 ## Workflow publishing
 
-`POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires a workspace operator, an active session, and the trusted browser origin. Send `expectedRevision` to publish that draft as a new immutable version. Success returns 201 with `versionId`, `number`, and `sourceDraftRevision`. A missing scoped draft returns 404, a stale revision returns 409, and an empty graph or a graph with structural diagnostics returns 422. The version and its audit event commit together. Trigger rules and node and port contract validation remain planned.
+`POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires a workspace operator, an active session, and the trusted browser origin. Send `expectedRevision` to publish that draft as a new immutable version. Success returns 201 with `versionId`, `number`, and `sourceDraftRevision`. A missing scoped draft returns 404, a stale revision returns 409, and a graph with diagnostics returns 422. The version and its audit event commit together.
 
 ## Planned workflow and run routes
 
