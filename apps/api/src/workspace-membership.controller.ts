@@ -153,7 +153,11 @@ export class WorkspaceMembershipController {
           [...key, input.role],
         );
         const membership = rows[0];
-        return { result: membership, targetId: membership.userId };
+        return {
+          result: membership,
+          targetId: membership.userId,
+          roleChange: { previousRole: currentRole, newRole: membership.role },
+        };
       },
     );
   }

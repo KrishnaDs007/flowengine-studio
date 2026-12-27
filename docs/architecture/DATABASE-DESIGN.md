@@ -4,7 +4,7 @@ PostgreSQL is authoritative. Use UUIDs, UTC timestamps, foreign keys, explicit s
 
 The initial migration links each external identity to a user and enforces a unique issuer and subject pair. PostgreSQL generates UUIDs and timestamps. The foreign key restricts user deletion while identity rows still reference that user.
 
-Each session belongs to a user and stores a unique hash of its opaque token, a creation timestamp, an expiry timestamp and an optional revocation timestamp. Indexes support lookup by user and cleanup by expiry. Session rows must be removed before deleting their user. Session issuance and enforcement are planned.
+Each session belongs to a user and stores a unique hash of its opaque token, a creation timestamp, an expiry timestamp and an optional revocation timestamp. Indexes support lookup by user and cleanup by expiry. Session rows must be removed before deleting their user. The API issues a session after verified OIDC login, checks active sessions on protected routes, and revokes the current session on logout.
 
 | Records | Integrity and access |
 | --- | --- |
@@ -24,9 +24,9 @@ Workspace discovery starts from the authenticated user's workspace memberships a
 
 Organization discovery queries the authenticated user's organization memberships independently of workspace grants. Its index orders rows by user ID, membership creation time and organization ID. Organization details use the same membership scope with an organization ID filter.
 
-Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership, and an index supports newest-first cursor ordering by creation time and event ID within the workspace. Historical actor references survive membership removal. The API commits workspace membership grants, role changes and revocations with their audit events in one transaction. Audit reads require workspace admin permission and filter by both organization and workspace in PostgreSQL. Retention controls are planned.
+Workspace audit events record an actor, action, target type and ID, request ID and creation time. A composite foreign key checks workspace ownership. Indexes support newest-first cursor ordering by creation time and event ID within the workspace, including queries filtered by exact action, request ID, or target ID. Historical actor references survive membership removal. The API commits workspace membership grants, role changes and revocations with their audit events in one transaction. Audit reads require workspace admin permission and filter by both organization and workspace in PostgreSQL. Retention controls are planned.
 
-The API grant lookup binds organization, workspace and authenticated user IDs as query parameters and matches them against the membership primary key. A missing row returns no grant for that scope. The API's PostgreSQL provider supplies the executor from a shared pool. Callers must supply server-resolved scope. Route enforcement is planned.
+The API grant lookup binds organization, workspace and authenticated user IDs as query parameters and matches them against the membership primary key. A missing row returns no grant for that scope. The API's PostgreSQL provider supplies the executor from a shared pool. The workspace permission guard resolves the scope from the authenticated session and URL before enforcing permissions on membership and audit routes.
 
 Workspace-scoped rows carry organization and workspace identifiers. Use composite foreign keys for cross-record tenant integrity and scoped predicates on every read and write. Index runs by scope, time and ID for cursor paging, and index ready work by status and availability. Use independent retention policies for payloads, logs, metadata and audit. Verify deletion and backup restoration before production.
 

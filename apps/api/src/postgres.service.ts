@@ -1,6 +1,10 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
-import type { WorkspaceAuditEntry } from './workspace-audit-writer';
+import type {
+  AuditAction,
+  AuditTargetType,
+  WorkspaceAuditEntry,
+} from './workspace-audit-writer';
 import { findWorkspaceGrant } from './workspace-grants';
 import type { WorkspaceCursor } from './workspace-pagination';
 import type {
@@ -17,7 +21,16 @@ type WorkspaceAuditEvent = WorkspaceCursor & {
   targetType: string;
   targetId: string;
   requestId: string;
+  previousRole: WorkspaceRole | null;
+  newRole: WorkspaceRole | null;
 };
+
+const workspaceAuditQuery = `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
+       target_id AS "targetId", request_id AS "requestId",
+       previous_role AS "previousRole", new_role AS "newRole",
+       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+FROM audit_events
+WHERE organization_id = $1 AND workspace_id = $2`;
 
 type UserWorkspace = {
   organizationId: string;
@@ -152,14 +165,26 @@ export class PostgresService implements OnModuleDestroy {
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     cursor: WorkspaceCursor | null,
     limit: number,
+    filters: {
+      action?: AuditAction;
+      actorUserId?: string;
+      requestId?: string;
+      targetId?: string;
+      targetType?: AuditTargetType;
+      createdFrom?: string;
+      createdBefore?: string;
+    },
   ): Promise<WorkspaceAuditEvent[]> {
     const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
-      `SELECT id, actor_user_id AS "actorUserId", action, target_type AS "targetType",
-              target_id AS "targetId", request_id AS "requestId",
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
-       FROM audit_events
-       WHERE organization_id = $1 AND workspace_id = $2
+      `${workspaceAuditQuery}
          AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+         AND ($6::text IS NULL OR action = $6)
+         AND ($7::uuid IS NULL OR actor_user_id = $7)
+         AND ($8::uuid IS NULL OR request_id = $8)
+         AND ($9::timestamptz IS NULL OR created_at >= $9::timestamptz)
+         AND ($10::timestamptz IS NULL OR created_at < $10::timestamptz)
+         AND ($11::uuid IS NULL OR target_id = $11)
+         AND ($12::text IS NULL OR target_type = $12)
        ORDER BY created_at DESC, id DESC
        LIMIT $5`,
       [
@@ -168,9 +193,27 @@ export class PostgresService implements OnModuleDestroy {
         cursor?.createdAt ?? null,
         cursor?.id ?? null,
         limit,
+        filters.action ?? null,
+        filters.actorUserId ?? null,
+        filters.requestId ?? null,
+        filters.createdFrom ?? null,
+        filters.createdBefore ?? null,
+        filters.targetId ?? null,
+        filters.targetType ?? null,
       ],
     );
     return rows;
+  }
+
+  async findWorkspaceAuditEvent(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    eventId: string,
+  ): Promise<WorkspaceAuditEvent | null> {
+    const { rows } = await this.getPool().query<WorkspaceAuditEvent>(
+      `${workspaceAuditQuery} AND id = $3`,
+      [scope.organizationId, scope.workspaceId, eventId],
+    );
+    return rows[0] ?? null;
   }
 
   async appendWorkspaceAuditEvent(
@@ -179,8 +222,9 @@ export class PostgresService implements OnModuleDestroy {
   ): Promise<void> {
     await connection.query(
       `INSERT INTO audit_events
-         (organization_id, workspace_id, actor_user_id, action, target_type, target_id, request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+         (organization_id, workspace_id, actor_user_id, action, target_type, target_id,
+          request_id, previous_role, new_role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         event.organizationId,
         event.workspaceId,
@@ -189,6 +233,8 @@ export class PostgresService implements OnModuleDestroy {
         event.targetType,
         event.targetId,
         event.requestId,
+        event.roleChange?.previousRole ?? null,
+        event.roleChange?.newRole ?? null,
       ],
     );
   }

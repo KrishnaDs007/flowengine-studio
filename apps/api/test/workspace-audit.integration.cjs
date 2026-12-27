@@ -100,7 +100,10 @@ test('writes only authorized scope, action, target and request metadata', async 
     .expect(201);
   assert.notEqual(response.headers['x-request-id'], otherOrg);
   assert.equal(inserts.length, 1);
-  assert.match(inserts[0].sql, /VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7\)/);
+  assert.match(
+    inserts[0].sql,
+    /VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9\)/,
+  );
   assert.deepEqual(inserts[0].parameters, [
     organizationId,
     workspaceId,
@@ -109,6 +112,8 @@ test('writes only authorized scope, action, target and request metadata', async 
     'credential',
     targetId,
     response.headers['x-request-id'],
+    null,
+    null,
   ]);
 });
 
