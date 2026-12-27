@@ -59,13 +59,21 @@ Every audit read checks the current workspace grant, including requests with a p
 
 Audit reads return events only from the workspace in the URL, even when the caller administers multiple workspaces in the same organization.
 
+## Workflow drafts
+
+Both routes require an active session and the workspace editor role. Creation requires the trusted browser origin. Responses disable caching. A draft outside the requested workspace returns 404.
+
+| Method and path | Input and success |
+| --- | --- |
+| POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows | JSON with a nonblank `name`. Returns 201 with `workflowId`, the trimmed `name`, `revision` set to 1, and an empty `graph` with `nodes` and `edges` arrays. |
+| GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | Returns 200 with the same fields. |
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |
 | GET /api/v1/workspaces/{workspaceId}/workflows | Cursor and limit. 200 with items and nextCursor. |
-| POST /api/v1/workspaces/{workspaceId}/workflows | Name. 201 with workflow ID and initial draft revision. |
-| PUT /api/v1/workspaces/{workspaceId}/workflows/{id}/draft | Expected revision and complete graph. 200 with new revision and validation diagnostics. |
+| PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | Expected revision and complete graph. 200 with new revision and validation diagnostics. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/versions | Expected revision. 201 with immutable version ID and number. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/runs | Source is published version ID or draft revision, plus input and Idempotency-Key. 202 with run ID and status URL. |
 | POST /api/v1/webhooks/{triggerId} | Signed raw body and delivery identity. 202 with accepted run ID. |

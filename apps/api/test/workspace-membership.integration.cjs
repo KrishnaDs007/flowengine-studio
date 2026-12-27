@@ -249,6 +249,52 @@ test(
       assert.deepEqual(await events(), []);
 
       const granted = await post().send(grant).expect(201, grant);
+      const workflowPath = (org, ws) =>
+        `/api/v1/organizations/${org}/workspaces/${ws}/workflows`;
+      const createWorkflow = (sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .post(workflowPath(organization, workspace))
+          .set('Cookie', sessionCookie);
+      await createWorkflow().send({ name: 'Report' }).expect(403);
+      await createWorkflow(cookie)
+        .set('Origin', origin)
+        .send({ name: 'Report' })
+        .expect(403);
+      await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: ' ' })
+        .expect(400);
+      await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: 'Report', workspaceId: otherWorkspace })
+        .expect(400);
+      const createdWorkflow = await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: ' Daily report ' })
+        .expect(201);
+      const draft = {
+        workflowId: createdWorkflow.body.workflowId,
+        name: 'Daily report',
+        revision: 1,
+        graph: { nodes: [], edges: [] },
+      };
+      assert.deepEqual(createdWorkflow.body, draft);
+      const readDraft = (org, ws, workflowId, sessionCookie) =>
+        request(app.getHttpServer())
+          .get(`${workflowPath(org, ws)}/${workflowId}/draft`)
+          .set('Cookie', sessionCookie);
+      await readDraft(organization, workspace, draft.workflowId, targetCookie)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, draft);
+      await readDraft(
+        organization,
+        workspace,
+        randomUUID(),
+        targetCookie,
+      ).expect(404);
+      await readDraft(organization, workspace, 'invalid', targetCookie).expect(
+        400,
+      );
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
@@ -791,12 +837,37 @@ test(
       await eventDetails(siblingEvent, adminCookie).expect(404);
       await siblingAudit(actorEventId).expect(404);
       await siblingAudit(siblingEvent).expect(200, siblingPage.body.items[0]);
+      const demotedUser = admins[0].user_id === admin ? target : admin;
+      await database.query(
+        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'editor')",
+        [organization, siblingWorkspace, demotedUser],
+      );
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(200, draft);
+      await readDraft(
+        organization,
+        siblingWorkspace,
+        draft.workflowId,
+        demotedCookie,
+      ).expect(404);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(
           Boolean,
         );
         if (workspaces.length) {
+          await database.query(
+            'DELETE FROM workflow_drafts WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
+          await database.query(
+            'DELETE FROM workflows WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
           await database.query(
             'DELETE FROM audit_events WHERE workspace_id = ANY($1::uuid[])',
             [workspaces],

@@ -478,6 +478,12 @@ Recorded the delivered foundations in the [roadmap](ROADMAP.md#phase-2-handoff).
 
 ## Phase 3 · Tenant-scoped workflow draft persistence
 
+**Status** · Committed and pushed in 8cc1077
+
+Added workflow and draft tables with composite tenant references. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52057402451) applied the migration and passed the tenancy suite.
+
+## Phase 3 · Workflow draft create and read routes
+
 **Status** · Ready for review
 
-Added workflow and draft tables with composite tenant references, one draft per workflow, and default revision and graph values. Added database assertions to the tenancy suite. Workflow routes and revision-checked writes are planned.
+Added editor-only draft creation and retrieval under an organization and workspace URL. Revision-checked saves and graph validation are planned. Hosted verification is pending.
