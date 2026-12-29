@@ -118,11 +118,13 @@ model WorkflowDraftTestRun {
   workflowId     String                @map("workflow_id") @db.Uuid
   snapshotId     String                @map("snapshot_id") @db.Uuid
   requestedById  String                @map("requested_by_id") @db.Uuid
+  idempotencyKey String?               @map("idempotency_key") @db.VarChar(128)
   admittedAt     DateTime              @default(now()) @map("admitted_at") @db.Timestamptz(3)
   snapshot       WorkflowDraftSnapshot @relation(fields: [organizationId, workspaceId, workflowId, snapshotId], references: [organizationId, workspaceId, workflowId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_test_runs_snapshot_fkey")
   requestedBy    User                  @relation(fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_test_runs_requested_by_fkey")
 
   @@unique([organizationId, workspaceId, workflowId, snapshotId], map: "workflow_draft_test_runs_scope_snapshot_key")
+  @@unique([organizationId, workspaceId, workflowId, requestedById, idempotencyKey], map: "workflow_draft_test_runs_idempotency_key")
   @@index([requestedById], map: "workflow_draft_test_runs_requested_by_idx")
   @@map("workflow_draft_test_runs")
 }

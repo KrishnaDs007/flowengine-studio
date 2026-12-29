@@ -568,6 +568,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test run persistence
 
+**Status** · Committed and pushed in 9a600f7
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52519031769) applied the run migration and passed tenant isolation and run-and-snapshot rollback tests.
+
+## Phase 3 · Draft-test admission idempotency
+
 **Status** · Ready for review
 
-Added draft-test run records and a transaction that commits the snapshot and run together. Admission idempotency, the public API, dispatch, and hosted verification are pending.
+Added requester-scoped admission keys, replay of completed admissions, and conflicts for changed revisions. The public API, dispatch, and hosted verification are pending.

@@ -472,18 +472,96 @@ test(
             throw new Error('Run admission failed');
           }),
       };
+      const admissionKey = 'draft-test-fixture';
       await assert.rejects(
-        admitDraftTestRun(failingAdmission, targetScope, draft.workflowId, 2),
+        admitDraftTestRun(
+          failingAdmission,
+          targetScope,
+          draft.workflowId,
+          2,
+          admissionKey,
+        ),
         /Run admission failed/,
       );
       assert.deepEqual((await runRecords()).rows, []);
       assert.deepEqual((await snapshots()).rows, expectedSnapshots);
-      const run = await admitDraftTestRun(
-        postgres,
-        targetScope,
-        draft.workflowId,
-        2,
+      const [run, replay] = await Promise.all([
+        admitDraftTestRun(
+          postgres,
+          targetScope,
+          draft.workflowId,
+          2,
+          admissionKey,
+        ),
+        admitDraftTestRun(
+          postgres,
+          targetScope,
+          draft.workflowId,
+          2,
+          admissionKey,
+        ),
+      ]);
+      assert.deepEqual(replay, run);
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          targetScope,
+          draft.workflowId,
+          1,
+          admissionKey,
+        ),
+        { status: 409 },
       );
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          { ...targetScope, userId: admin },
+          draft.workflowId,
+          2,
+          admissionKey,
+        ),
+        { status: 403 },
+      );
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          targetScope,
+          draft.workflowId,
+          2,
+          'bad key',
+        ),
+        { status: 400 },
+      );
+      const changeDraftRevision = (revision) =>
+        database.query(
+          'UPDATE workflow_drafts SET revision = $4 WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3',
+          [organization, workspace, draft.workflowId, revision],
+        );
+      await changeDraftRevision(3);
+      try {
+        assert.deepEqual(
+          await admitDraftTestRun(
+            postgres,
+            targetScope,
+            draft.workflowId,
+            2,
+            admissionKey,
+          ),
+          run,
+        );
+        await assert.rejects(
+          admitDraftTestRun(
+            postgres,
+            targetScope,
+            draft.workflowId,
+            3,
+            admissionKey,
+          ),
+          { status: 409 },
+        );
+      } finally {
+        await changeDraftRevision(2);
+      }
       assert.equal(run.sourceDraftRevision, 2);
       assert.deepEqual((await runRecords()).rows, [
         { id: run.runId, snapshot_id: run.snapshotId, requested_by_id: target },
@@ -1371,6 +1449,7 @@ test(
           { ...editorScope, workspaceId: siblingWorkspace },
           draft.workflowId,
           3,
+          admissionKey,
         ),
         { status: 404 },
       );
