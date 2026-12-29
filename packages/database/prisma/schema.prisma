@@ -52,14 +52,15 @@ model Workspace {
 }
 
 model Workflow {
-  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String            @map("organization_id") @db.Uuid
-  workspaceId    String            @map("workspace_id") @db.Uuid
+  id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                  @map("organization_id") @db.Uuid
+  workspaceId    String                  @map("workspace_id") @db.Uuid
   name           String
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  workspace      Workspace         @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace      Workspace               @relation(fields: [organizationId, workspaceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   draft          WorkflowDraft?
   versions       WorkflowVersion[]
+  draftSnapshots WorkflowDraftSnapshot[]
 
   @@unique([organizationId, workspaceId, id], map: "workflows_scope_id_key")
   @@index([organizationId, workspaceId, createdAt(sort: Desc), id(sort: Desc)], map: "workflows_scope_created_id_idx")
@@ -92,6 +93,20 @@ model WorkflowVersion {
 
   @@unique([organizationId, workspaceId, workflowId, number], map: "workflow_versions_scope_number_key")
   @@map("workflow_versions")
+}
+
+model WorkflowDraftSnapshot {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  workspaceId         String   @map("workspace_id") @db.Uuid
+  workflowId          String   @map("workflow_id") @db.Uuid
+  sourceDraftRevision Int      @map("source_draft_revision")
+  graph               Json     @db.JsonB
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  workflow            Workflow @relation(fields: [organizationId, workspaceId, workflowId], references: [organizationId, workspaceId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_snapshots_workflow_fkey")
+
+  @@unique([organizationId, workspaceId, workflowId, id], map: "workflow_draft_snapshots_scope_id_key")
+  @@map("workflow_draft_snapshots")
 }
 
 enum WorkspaceRole {

@@ -550,6 +550,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft publishability checks
 
+**Status** · Committed and pushed in 6401b21
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52516609026) passed the live draft validation and workspace isolation tests.
+
+## Phase 3 · Draft-test snapshot persistence
+
 **Status** · Ready for review
 
-Added a read-only validation endpoint for editors and operators using the same checks as publication. Hosted verification is pending.
+Added immutable, tenant-scoped storage for draft-test graphs and source revisions. Draft-test admission and hosted verification are pending.

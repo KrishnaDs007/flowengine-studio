@@ -11,7 +11,7 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 | users, identities, sessions | Unique issuer and subject for identity. Unique hashed session token and expiry index. |
 | organizations, workspaces, memberships | Workspace belongs to one organization. Membership and grants are unique per actor and scope. |
 | workflows, workflow_drafts | One mutable draft per workflow. Revision increments on every write. Archive rather than remove referenced workflows. |
-| workflow_versions, graph_snapshots | Immutable complete graph and node contract versions. Unique workflow and version number. Manual draft runs use private immutable snapshots with draft revision provenance. |
+| workflow_versions, workflow_draft_snapshots | Immutable graph copies and node contract versions. Published versions use a unique number within a workflow. Private draft snapshots retain their source revision. |
 | trigger_bindings, trigger_receipts | Bind published versions at admission. Unique trigger and delivery ID or scheduled occurrence. |
 | runs, run_steps, step_attempts | Persist graph snapshot, actor, source and status. Unique step by run and node. Separate attempts with lease expiry and fencing generation. |
 | run_events, outbox | Unique per-run sequence. Outbox rows have availability, lease, dispatch generation and retry metadata. |
@@ -20,7 +20,9 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 
 Workflows reference a workspace by organization ID and workspace ID. A draft references its workflow by both scope fields and the workflow ID. The draft key enforces one mutable draft per workflow, with a default revision of 1 and an empty JSON graph. The create route inserts the workflow and its draft in one atomic SQL statement. The save route replaces the graph and increments the revision in a single update scoped by tenant, workflow ID, and expected revision.
 
-Workflow versions store the graph, source draft revision, version number, and publication timestamp. A composite foreign key keeps each version in its workflow's tenant scope. Version numbers are unique within a workflow. A PostgreSQL trigger rejects updates, deletes, and truncation of the version table. Publishing locks the workflow before allocating the next version number and protects the draft from concurrent edits until the version and audit event commit. Private draft-test snapshots are planned.
+Workflow versions store the graph, source draft revision, version number, and publication timestamp. A composite foreign key keeps each version in its workflow's tenant scope. Version numbers are unique within a workflow. A PostgreSQL trigger rejects updates, deletes, and truncation of the version table. Publishing locks the workflow before allocating the next version number and protects the draft from concurrent edits until the version and audit event commit.
+
+Private draft-test snapshots store a graph copy and its source revision under the workflow's organization and workspace. PostgreSQL rejects updates. The schema permits deletion for future retention, and draft-test admission is planned.
 
 Each workspace belongs to one organization. PostgreSQL restricts deletion of organizations that have workspaces. Workspace memberships use composite foreign keys to require a workspace and a user membership in the same organization. The admin membership list uses organization and workspace predicates and an index ordered by membership creation time and user ID. See the [multi-tenancy ADR](../adr/0007-multi-tenancy.md) for roles and revocation behavior.
 
