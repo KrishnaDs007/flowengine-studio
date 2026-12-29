@@ -556,6 +556,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test snapshot persistence
 
+**Status** · Committed and pushed in 3028358
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52517495011) applied the snapshot migration and passed tenant isolation and immutability assertions.
+
+## Phase 3 · Draft-test admission preparation
+
 **Status** · Ready for review
 
-Added immutable, tenant-scoped storage for draft-test graphs and source revisions. Draft-test admission and hosted verification are pending.
+Added transaction-scoped capture of an authorized, validated draft revision. The helper creates an immutable snapshot for future draft-test run admission. Hosted verification is pending.

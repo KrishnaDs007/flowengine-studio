@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const { Client } = require('pg');
 const request = require('supertest');
 const { createApi } = require('../dist/create-api.js');
+const { captureDraftTestSnapshot } = require('../dist/draft-test-admission.js');
 const { PostgresService } = require('../dist/postgres.service.js');
 const {
   SessionIssuanceService,
@@ -417,6 +418,45 @@ test(
         draft.workflowId,
         targetCookie,
       ).expect(200, savedDraft);
+      const captureSnapshot = (scope, expectedRevision) =>
+        postgres.withTransaction((transaction) =>
+          captureDraftTestSnapshot(
+            transaction,
+            scope,
+            draft.workflowId,
+            expectedRevision,
+          ),
+        );
+      await assert.rejects(captureSnapshot(targetScope, 1), { status: 409 });
+      await assert.rejects(
+        captureSnapshot({ ...targetScope, userId: admin }, 2),
+        { status: 403 },
+      );
+      let rolledBackSnapshot;
+      await assert.rejects(
+        postgres.withTransaction(async (transaction) => {
+          rolledBackSnapshot = await captureDraftTestSnapshot(
+            transaction,
+            targetScope,
+            draft.workflowId,
+            2,
+          );
+          throw new Error('Admission failed');
+        }),
+        /Admission failed/,
+      );
+      const snapshot = await captureSnapshot(targetScope, 2);
+      assert.equal(snapshot.sourceDraftRevision, 2);
+      const snapshots = () =>
+        database.query(
+          'SELECT id, graph FROM workflow_draft_snapshots WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3',
+          [organization, workspace, draft.workflowId],
+        );
+      const expectedSnapshots = [
+        { id: snapshot.snapshotId, graph: savedDraft.graph },
+      ];
+      assert.notEqual(snapshot.snapshotId, rolledBackSnapshot.snapshotId);
+      assert.deepEqual((await snapshots()).rows, expectedSnapshots);
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
@@ -1285,12 +1325,23 @@ test(
         diagnostics: incompleteSave.body.diagnostics,
       });
       await validation(siblingWorkspace, demotedCookie).expect(404);
+      const editorScope = { ...targetScope, userId: demotedUser };
+      await assert.rejects(captureSnapshot(editorScope, 3), { status: 422 });
+      await assert.rejects(
+        captureSnapshot({ ...editorScope, workspaceId: siblingWorkspace }, 3),
+        { status: 404 },
+      );
+      assert.deepEqual((await snapshots()).rows, expectedSnapshots);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(
           Boolean,
         );
         if (workspaces.length) {
+          await database.query(
+            'DELETE FROM workflow_draft_snapshots WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
           await database.query(
             'DELETE FROM workflow_drafts WHERE workspace_id = ANY($1::uuid[])',
             [workspaces],
