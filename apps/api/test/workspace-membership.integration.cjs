@@ -635,6 +635,70 @@ test(
           [organization, workspace, version.body.versionId],
         );
         assert.deepEqual(snapshot.rows, [{ graph: savedDraft.graph }]);
+        const versionRead = (
+          org,
+          ws,
+          workflowId,
+          versionId,
+          sessionCookie = targetCookie,
+        ) =>
+          request(app.getHttpServer())
+            .get(`${workflowPath(org, ws)}/${workflowId}/versions/${versionId}`)
+            .set('Cookie', sessionCookie);
+        // Use the fixture connection so reads can see the rollback-only version.
+        const versionConnection = t.mock.method(
+          postgres,
+          'getPool',
+          () => database,
+        );
+        try {
+          const published = await versionRead(
+            organization,
+            workspace,
+            draft.workflowId,
+            version.body.versionId,
+          )
+            .expect('Cache-Control', 'no-store')
+            .expect(200);
+          assert.match(
+            published.body.publishedAt,
+            /^\d{4}-\d\d-\d\dT.*\.\d{6}Z$/,
+          );
+          assert.deepEqual(published.body, {
+            ...version.body,
+            workflowId: draft.workflowId,
+            graph: savedDraft.graph,
+            publishedAt: published.body.publishedAt,
+          });
+          await versionRead(
+            organization,
+            workspace,
+            secondWorkflow.body.workflowId,
+            version.body.versionId,
+          ).expect(404);
+          await versionRead(
+            otherOrganization,
+            otherWorkspace,
+            draft.workflowId,
+            version.body.versionId,
+            cookie,
+          ).expect(404);
+          await versionRead(
+            organization,
+            workspace,
+            draft.workflowId,
+            version.body.versionId,
+            cookie,
+          ).expect(403);
+          await versionRead(
+            organization,
+            workspace,
+            draft.workflowId,
+            'invalid',
+          ).expect(400);
+        } finally {
+          versionConnection.mock.restore();
+        }
         const audit = await database.query(
           'SELECT actor_user_id, target_id, request_id FROM audit_events WHERE organization_id = $1 AND workspace_id = $2 AND action = $3',
           [organization, workspace, 'workflow.published'],

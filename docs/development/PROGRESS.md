@@ -532,6 +532,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Workspace workflow listing
 
+**Status** · Committed and pushed in ad26305
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52512618665) applied the pagination index and passed workflow listing and workspace isolation tests.
+
+## Phase 3 · Published workflow version details
+
 **Status** · Ready for review
 
-Added tenant-scoped workflow summaries for editors and operators, with newest-first keyset pagination. Hosted verification is pending.
+Added tenant-scoped reads of immutable workflow version snapshots for editors and operators. Hosted verification is pending.

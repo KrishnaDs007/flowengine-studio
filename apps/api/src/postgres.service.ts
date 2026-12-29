@@ -127,6 +127,29 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0];
   }
 
+  async findWorkflowVersion(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    workflowId: string,
+    versionId: string,
+  ) {
+    const { rows } = await this.getPool().query<{
+      versionId: string;
+      workflowId: string;
+      number: number;
+      sourceDraftRevision: number;
+      graph: Record<string, unknown>;
+      publishedAt: string;
+    }>(
+      `SELECT id AS "versionId", workflow_id AS "workflowId", number,
+              source_draft_revision AS "sourceDraftRevision", graph,
+              to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt"
+       FROM workflow_versions
+       WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3 AND id = $4`,
+      [scope.organizationId, scope.workspaceId, workflowId, versionId],
+    );
+    return rows[0] ?? null;
+  }
+
   async findWorkflowDraft(
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     workflowId: string,
