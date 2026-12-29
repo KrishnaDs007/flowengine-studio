@@ -27,7 +27,10 @@ import {
   hasWorkflowGraphArrays,
   isWorkflowGraphWithinLimits,
 } from './workflow-graph-limits';
-import { validateWorkflowDraftGraph } from './workflow-graph-validation';
+import {
+  validateWorkflowDraftGraph,
+  validateWorkflowForPublishing,
+} from './workflow-graph-validation';
 import { WorkspaceAuditWriter } from './workspace-audit-writer';
 import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 import {
@@ -116,6 +119,30 @@ export class WorkflowDraftController {
       throw new NotFoundException();
     }
     return draft;
+  }
+
+  @Get(':workflowId/draft/validation')
+  @RequireWorkspacePermission('read-workflows')
+  @Header('Cache-Control', 'no-store')
+  async validateDraft(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const draft = await this.postgres.findWorkflowDraft(scope, workflowId);
+    if (!draft) {
+      throw new NotFoundException();
+    }
+    const diagnostics = validateWorkflowForPublishing(draft.graph);
+    return {
+      workflowId: draft.workflowId,
+      revision: draft.revision,
+      publishable: diagnostics.length === 0,
+      diagnostics,
+    };
   }
 
   @Put(':workflowId/draft')
@@ -254,11 +281,7 @@ export class WorkflowDraftController {
           throw new ConflictException();
         }
         const { graph } = draft;
-        if (
-          !hasWorkflowGraphArrays(graph) ||
-          !isWorkflowGraphWithinLimits(graph) ||
-          validateWorkflowDraftGraph(graph.nodes, graph.edges).length > 0
-        ) {
+        if (validateWorkflowForPublishing(graph).length > 0) {
           throw new UnprocessableEntityException();
         }
         const { rows } = await transaction.query<{

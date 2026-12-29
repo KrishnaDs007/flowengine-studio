@@ -590,6 +590,21 @@ test(
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
       await workflowList().expect(200);
+      const validation = (ws, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(
+            `${workflowPath(organization, ws)}/${draft.workflowId}/draft/validation`,
+          )
+          .set('Cookie', sessionCookie);
+      await validation(workspace)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, {
+          workflowId: draft.workflowId,
+          revision: 2,
+          publishable: true,
+          diagnostics: [],
+        });
+      await validation(workspace, cookie).expect(403);
       const publishDraft = (
         org = organization,
         ws = workspace,
@@ -1239,7 +1254,7 @@ test(
         revision: 3,
         graph: incompleteGraph,
       };
-      await saveDraft(workspace, demotedCookie)
+      const incompleteSave = await saveDraft(workspace, demotedCookie)
         .set('Origin', origin)
         .send({ expectedRevision: 2, graph: incompleteGraph })
         .expect(200, {
@@ -1263,6 +1278,13 @@ test(
         draft.workflowId,
         demotedCookie,
       ).expect(200, incompleteDraft);
+      await validation(workspace, demotedCookie).expect(200, {
+        workflowId: draft.workflowId,
+        revision: 3,
+        publishable: false,
+        diagnostics: incompleteSave.body.diagnostics,
+      });
+      await validation(siblingWorkspace, demotedCookie).expect(404);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(

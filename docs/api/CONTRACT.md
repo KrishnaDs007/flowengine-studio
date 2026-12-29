@@ -86,6 +86,8 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 ## Workflow publishing
 
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft/validation` requires an active editor or operator grant and returns `workflowId`, `revision`, `publishable`, and `diagnostics`. It uses the same graph checks as publishing and disables caching. It performs no writes. A missing or out-of-scope draft returns 404.
+
 `POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires a workspace operator, an active session, and the trusted browser origin. Send `expectedRevision` to publish that draft as a new immutable version. Success returns 201 with `versionId`, `number`, and `sourceDraftRevision`. A missing scoped draft returns 404, a stale revision returns 409, and a graph with diagnostics returns 422. The version and its audit event commit together.
 
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions/{versionId}` requires an active editor or operator grant. It returns 200 with the published `graph`, `workflowId`, `versionId`, `number`, `sourceDraftRevision`, and UTC `publishedAt`. Responses disable caching. A missing or out-of-scope version returns 404.

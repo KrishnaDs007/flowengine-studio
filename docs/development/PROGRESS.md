@@ -544,6 +544,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Published workflow version history
 
+**Status** · Committed and pushed in f0148ea
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52514045097) passed live version pagination and workspace isolation tests.
+
+## Phase 3 · Draft publishability checks
+
 **Status** · Ready for review
 
-Added tenant-scoped version summaries ordered by descending version number, with cursor pagination. Hosted verification is pending.
+Added a read-only validation endpoint for editors and operators using the same checks as publication. Hosted verification is pending.
