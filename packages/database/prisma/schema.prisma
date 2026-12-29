@@ -9,6 +9,7 @@ model User {
   sessions                Session[]
   organizationMemberships OrganizationMembership[]
   auditEvents             AuditEvent[]
+  requestedDraftTestRuns  WorkflowDraftTestRun[]
 
   @@map("users")
 }
@@ -96,17 +97,34 @@ model WorkflowVersion {
 }
 
 model WorkflowDraftSnapshot {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId      String   @map("organization_id") @db.Uuid
-  workspaceId         String   @map("workspace_id") @db.Uuid
-  workflowId          String   @map("workflow_id") @db.Uuid
-  sourceDraftRevision Int      @map("source_draft_revision")
-  graph               Json     @db.JsonB
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  workflow            Workflow @relation(fields: [organizationId, workspaceId, workflowId], references: [organizationId, workspaceId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_snapshots_workflow_fkey")
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                @map("organization_id") @db.Uuid
+  workspaceId         String                @map("workspace_id") @db.Uuid
+  workflowId          String                @map("workflow_id") @db.Uuid
+  sourceDraftRevision Int                   @map("source_draft_revision")
+  graph               Json                  @db.JsonB
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  workflow            Workflow              @relation(fields: [organizationId, workspaceId, workflowId], references: [organizationId, workspaceId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_snapshots_workflow_fkey")
+  run                 WorkflowDraftTestRun?
 
   @@unique([organizationId, workspaceId, workflowId, id], map: "workflow_draft_snapshots_scope_id_key")
   @@map("workflow_draft_snapshots")
+}
+
+model WorkflowDraftTestRun {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  workspaceId    String                @map("workspace_id") @db.Uuid
+  workflowId     String                @map("workflow_id") @db.Uuid
+  snapshotId     String                @map("snapshot_id") @db.Uuid
+  requestedById  String                @map("requested_by_id") @db.Uuid
+  admittedAt     DateTime              @default(now()) @map("admitted_at") @db.Timestamptz(3)
+  snapshot       WorkflowDraftSnapshot @relation(fields: [organizationId, workspaceId, workflowId, snapshotId], references: [organizationId, workspaceId, workflowId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_test_runs_snapshot_fkey")
+  requestedBy    User                  @relation(fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_test_runs_requested_by_fkey")
+
+  @@unique([organizationId, workspaceId, workflowId, snapshotId], map: "workflow_draft_test_runs_scope_snapshot_key")
+  @@index([requestedById], map: "workflow_draft_test_runs_requested_by_idx")
+  @@map("workflow_draft_test_runs")
 }
 
 enum WorkspaceRole {

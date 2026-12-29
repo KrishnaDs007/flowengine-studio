@@ -562,6 +562,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test admission preparation
 
+**Status** · Committed and pushed in bd84a19
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52518342458) passed live snapshot capture, rollback, and workspace isolation tests.
+
+## Phase 3 · Draft-test run persistence
+
 **Status** · Ready for review
 
-Added transaction-scoped capture of an authorized, validated draft revision. The helper creates an immutable snapshot for future draft-test run admission. Hosted verification is pending.
+Added draft-test run records and a transaction that commits the snapshot and run together. Admission idempotency, the public API, dispatch, and hosted verification are pending.

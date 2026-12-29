@@ -38,6 +38,7 @@ DECLARE
     draft record;
     version_id uuid;
     snapshot_id uuid;
+    requester_id uuid;
     wrong_scope record;
 BEGIN
     INSERT INTO organizations (name) VALUES ('Draft tenant') RETURNING id INTO first_org;
@@ -160,6 +161,25 @@ BEGIN
     SELECT organization_id, workspace_id, workflow_id, revision, graph FROM workflow_drafts
     WHERE organization_id = first_org AND workspace_id = first_workspace AND workflow_id = workflow
     RETURNING id INTO STRICT snapshot_id;
+
+    INSERT INTO users DEFAULT VALUES RETURNING id INTO requester_id;
+    INSERT INTO workflow_draft_test_runs (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
+    VALUES (first_org, first_workspace, workflow, snapshot_id, requester_id);
+
+    BEGIN
+        INSERT INTO workflow_draft_test_runs (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
+        VALUES (first_org, sibling_workspace, workflow, snapshot_id, requester_id);
+        RAISE EXCEPTION 'Expected a run using another workspace snapshot to be rejected';
+    EXCEPTION
+        WHEN foreign_key_violation THEN NULL;
+    END;
+
+    BEGIN
+        DELETE FROM workflow_draft_snapshots WHERE id = snapshot_id;
+        RAISE EXCEPTION 'Expected a snapshot referenced by a run to be protected';
+    EXCEPTION
+        WHEN restrict_violation OR foreign_key_violation THEN NULL;
+    END;
 
     FOR wrong_scope IN SELECT * FROM (VALUES
         (first_org, sibling_workspace), (second_org, other_workspace)

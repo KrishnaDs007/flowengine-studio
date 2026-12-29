@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { PostgresTransaction } from './postgres.service';
+import type { PostgresService, PostgresTransaction } from './postgres.service';
 import { validateWorkflowForPublishing } from './workflow-graph-validation';
 import { findWorkspaceGrant } from './workspace-grants';
 import {
@@ -61,4 +61,34 @@ export async function captureDraftTestSnapshot(
     key,
   );
   return rows[0];
+}
+
+export async function admitDraftTestRun(
+  postgres: Pick<PostgresService, 'withTransaction'>,
+  scope: WorkspaceScope,
+  workflowId: string,
+  expectedRevision: number,
+) {
+  return postgres.withTransaction(async (transaction) => {
+    const snapshot = await captureDraftTestSnapshot(
+      transaction,
+      scope,
+      workflowId,
+      expectedRevision,
+    );
+    const { rows } = await transaction.query<{ runId: string }>(
+      `INSERT INTO workflow_draft_test_runs
+         (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id AS "runId"`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        snapshot.snapshotId,
+        scope.userId,
+      ],
+    );
+    return { ...rows[0], ...snapshot };
+  });
 }
