@@ -160,6 +160,40 @@ export class WorkflowDraftController {
     };
   }
 
+  @Get(':workflowId/versions')
+  @RequireWorkspacePermission('read-workflows')
+  @Header('Cache-Control', 'no-store')
+  async listVersions(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
+    @Query('cursor', new ParseIntPipe({ optional: true })) cursor?: number,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    if (cursor !== undefined && (cursor < 1 || cursor > 2_147_483_647)) {
+      throw new BadRequestException();
+    }
+    const { fetchLimit } = readWorkspacePage(limit);
+    const versions = await this.postgres.listWorkflowVersions(
+      scope,
+      workflowId,
+      cursor,
+      fetchLimit,
+    );
+    if (!versions) {
+      throw new NotFoundException();
+    }
+    const items = versions.slice(0, limit);
+    return {
+      items,
+      nextCursor:
+        versions.length > limit ? String(items[items.length - 1].number) : null,
+    };
+  }
+
   @Get(':workflowId/versions/:versionId')
   @RequireWorkspacePermission('read-workflows')
   @Header('Cache-Control', 'no-store')

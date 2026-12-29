@@ -90,6 +90,8 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions/{versionId}` requires an active editor or operator grant. It returns 200 with the published `graph`, `workflowId`, `versionId`, `number`, `sourceDraftRevision`, and UTC `publishedAt`. Responses disable caching. A missing or out-of-scope version returns 404.
 
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires the same grant and returns `items` and `nextCursor`. Each summary contains `workflowId`, `versionId`, `number`, `sourceDraftRevision`, and `publishedAt`. Results are ordered by descending version number. The default limit is 25, with a range of 1 to 100. Pass `nextCursor` as `cursor` to request older versions. A workflow without matching versions returns an empty page. A missing or out-of-scope workflow returns 404.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

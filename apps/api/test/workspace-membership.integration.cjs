@@ -726,6 +726,65 @@ test(
           .send({ expectedRevision: 2 })
           .expect(201);
         assert.equal(nextVersion.body.number, 2);
+        const versionHistory = (
+          org = organization,
+          ws = workspace,
+          workflowId = draft.workflowId,
+          sessionCookie = targetCookie,
+        ) =>
+          request(app.getHttpServer())
+            .get(`${workflowPath(org, ws)}/${workflowId}/versions`)
+            .set('Cookie', sessionCookie);
+        const historyConnection = t.mock.method(
+          postgres,
+          'getPool',
+          () => database,
+        );
+        try {
+          const firstVersionPage = await versionHistory()
+            .query({ limit: 1 })
+            .expect('Cache-Control', 'no-store')
+            .expect(200);
+          assert.equal(firstVersionPage.body.nextCursor, '2');
+          const secondVersionPage = await versionHistory()
+            .query({ cursor: '2' })
+            .expect(200);
+          assert.equal(secondVersionPage.body.nextCursor, null);
+          const items = [
+            ...firstVersionPage.body.items,
+            ...secondVersionPage.body.items,
+          ];
+          assert.deepEqual(
+            items.map(({ versionId, number }) => ({ versionId, number })),
+            [
+              { versionId: nextVersion.body.versionId, number: 2 },
+              { versionId: version.body.versionId, number: 1 },
+            ],
+          );
+          assert.ok(
+            items.every(
+              (item) =>
+                !Object.hasOwn(item, 'graph') && item.sourceDraftRevision === 2,
+            ),
+          );
+          await versionHistory()
+            .query({ cursor: '1' })
+            .expect(200, { items: [], nextCursor: null });
+          await versionHistory().query({ cursor: '2147483648' }).expect(400);
+          await versionHistory(
+            organization,
+            workspace,
+            secondWorkflow.body.workflowId,
+          ).expect(200, { items: [], nextCursor: null });
+          await versionHistory(
+            otherOrganization,
+            otherWorkspace,
+            draft.workflowId,
+            cookie,
+          ).expect(404);
+        } finally {
+          historyConnection.mock.restore();
+        }
         await database.query(
           'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
           [
