@@ -9,6 +9,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  PayloadTooLargeException,
   Post,
   Put,
   Req,
@@ -19,6 +20,10 @@ import { IsInt, IsObject, IsString, Matches, Max, Min } from 'class-validator';
 import { DatabaseError } from 'pg';
 import type { ServerResponse } from 'node:http';
 import { PostgresService } from './postgres.service';
+import {
+  hasWorkflowGraphArrays,
+  isWorkflowGraphWithinLimits,
+} from './workflow-graph-limits';
 import { validateWorkflowDraftGraph } from './workflow-graph-validation';
 import { WorkspaceAuditWriter } from './workspace-audit-writer';
 import {
@@ -96,12 +101,15 @@ export class WorkflowDraftController {
     if (!scope) {
       throw new ForbiddenException();
     }
-    const { nodes, edges } = input.graph;
-    if (!Array.isArray(nodes) || !Array.isArray(edges)) {
+    const { graph } = input;
+    if (!hasWorkflowGraphArrays(graph)) {
       throw new BadRequestException();
     }
+    if (!isWorkflowGraphWithinLimits(graph)) {
+      throw new PayloadTooLargeException();
+    }
     const result = await this.postgres
-      .saveWorkflowDraft(scope, workflowId, input.expectedRevision, input.graph)
+      .saveWorkflowDraft(scope, workflowId, input.expectedRevision, graph)
       .catch((error: unknown) => {
         if (
           error instanceof DatabaseError &&
@@ -119,7 +127,7 @@ export class WorkflowDraftController {
     }
     return {
       ...result.draft,
-      diagnostics: validateWorkflowDraftGraph(nodes, edges),
+      diagnostics: validateWorkflowDraftGraph(graph.nodes, graph.edges),
     };
   }
 
@@ -159,11 +167,11 @@ export class WorkflowDraftController {
         if (draft.revision !== input.expectedRevision) {
           throw new ConflictException();
         }
-        const { nodes, edges } = draft.graph;
+        const { graph } = draft;
         if (
-          !Array.isArray(nodes) ||
-          !Array.isArray(edges) ||
-          validateWorkflowDraftGraph(nodes, edges).length > 0
+          !hasWorkflowGraphArrays(graph) ||
+          !isWorkflowGraphWithinLimits(graph) ||
+          validateWorkflowDraftGraph(graph.nodes, graph.edges).length > 0
         ) {
           throw new UnprocessableEntityException();
         }
@@ -177,7 +185,7 @@ export class WorkflowDraftController {
          FROM workflow_versions
          WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3
          RETURNING id AS "versionId", number, source_draft_revision AS "sourceDraftRevision"`,
-          [...key, draft.revision, JSON.stringify(draft.graph)],
+          [...key, draft.revision, JSON.stringify(graph)],
         );
         return { result: rows[0], targetId: workflowId };
       },

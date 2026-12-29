@@ -520,6 +520,12 @@ Added operator-only publishing with atomic version and audit persistence. The de
 
 ## Phase 3 · Typed ports and graph reachability
 
+**Status** · Committed and pushed in e3d4e38
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52064093936) passed live publishing assertions for compatible ports, type mismatches, and disconnected nodes.
+
+## Phase 3 · Workflow graph limits
+
 **Status** · Ready for review
 
-Added directional port validation, exact type matching, and reachability from the trigger through compatible edges. Hosted verification is pending.
+Added limits of 64 KiB of serialized UTF-8 graph JSON, 100 nodes, and 500 edges to draft saves and publishing. Hosted verification is pending.

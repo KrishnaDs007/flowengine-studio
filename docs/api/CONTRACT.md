@@ -71,6 +71,8 @@ These routes require an active session and the workspace editor role. Creation a
 
 Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid request shapes return 400. A rejected save leaves the stored graph and revision intact. Graph diagnostics are advisory and allow editors to save incomplete drafts.
 
+Graphs may contain up to 100 nodes and 500 edges, and their complete serialized UTF-8 JSON may use up to 64 KiB (65,536 bytes). Draft saves above any limit return 413. Publishing a stored draft above a limit returns 422. Such drafts can still be read and replaced with a graph within the limits.
+
 Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, directed cycles, and trigger and node-contract violations. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array.
 
 The initial node types are `trigger.manual` and `output.result`, both with numeric `contractVersion` 1 and an object-valued `config`. Edges name an output on the source node through `sourcePortId` and an input on the target node through `targetPortId`. Port IDs are case-sensitive and types must match. Draft saves report unknown ports, incompatible types, and nodes unreachable from the trigger through compatible connections. A publishable graph has exactly one trigger and no incoming edges to that trigger. Additional node types are planned.

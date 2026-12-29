@@ -313,6 +313,22 @@ test(
         .set('Origin', origin)
         .send({ ...originalSave, graph: { nodes: [] } })
         .expect(400);
+      for (const graph of [
+        { nodes: Array(101).fill(null), edges: [] },
+        { nodes: [], edges: Array(501).fill(null) },
+        { ...draft.graph, label: 'é'.repeat(32 * 1024) },
+      ]) {
+        await saveDraft()
+          .set('Origin', origin)
+          .send({ expectedRevision: 1, graph })
+          .expect(413);
+      }
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        targetCookie,
+      ).expect(200, draft);
       const manualTrigger = (id) => ({
         id,
         type: 'trigger.manual',
@@ -604,6 +620,17 @@ test(
           .send({ expectedRevision: 2 })
           .expect(201);
         assert.equal(nextVersion.body.number, 2);
+        await database.query(
+          'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
+          [
+            draft.workflowId,
+            JSON.stringify({
+              ...savedDraft.graph,
+              label: 'é'.repeat(32 * 1024),
+            }),
+          ],
+        );
+        await publishDraft().send({ expectedRevision: 2 }).expect(422);
         await database.query(
           'UPDATE workflow_drafts SET graph = \'{"nodes":[],"edges":[]}\' WHERE workflow_id = $1',
           [draft.workflowId],
