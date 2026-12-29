@@ -531,6 +531,37 @@ test(
         sourceDraftRevision: 2,
       });
       assert.deepEqual(replay.body, admission.body);
+      const statusPath = (ws, workflowId, runId) =>
+        `${workflowPath(organization, ws)}/${workflowId}/draft-test-runs/${runId}`;
+      const runStatus = (
+        ws = workspace,
+        workflowId = draft.workflowId,
+        runId = run.runId,
+        sessionCookie = targetCookie,
+      ) =>
+        request(app.getHttpServer())
+          .get(statusPath(ws, workflowId, runId))
+          .set('Cookie', sessionCookie);
+      const admitted = await runStatus()
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      assert.match(admitted.body.admittedAt, /^\d{4}-\d\d-\d\dT.*\.\d{6}Z$/);
+      assert.deepEqual(admitted.body, {
+        runId: run.runId,
+        workflowId: draft.workflowId,
+        sourceDraftRevision: 2,
+        admittedAt: admitted.body.admittedAt,
+        status: 'admitted',
+      });
+      await request(app.getHttpServer())
+        .get(statusPath(workspace, draft.workflowId, run.runId))
+        .expect(401);
+      await runStatus(workspace, draft.workflowId, run.runId, cookie).expect(
+        403,
+      );
+      await runStatus(workspace, draft.workflowId, 'invalid').expect(400);
+      await runStatus(workspace, draft.workflowId, randomUUID()).expect(404);
+      await runStatus(workspace, secondWorkflow.body.workflowId).expect(404);
       await validAdmissionRequest().send({ expectedRevision: 1 }).expect(409);
       await assert.rejects(
         admitDraftTestRun(
@@ -569,6 +600,7 @@ test(
         );
       await changeDraftRevision(3);
       try {
+        await runStatus().expect(200, admitted.body);
         assert.deepEqual(
           await admitDraftTestRun(
             postgres,
@@ -771,6 +803,7 @@ test(
       );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
+      await runStatus().expect(403);
       await workflowList().expect(200);
       const validation = (ws, sessionCookie = targetCookie) =>
         request(app.getHttpServer())
@@ -1034,6 +1067,7 @@ test(
         'operator',
       );
       const revoked = await remove().expect(204);
+      await runStatus().expect(404);
       await history(organization, targetCookie).expect(404);
       await eventDetails(existingEvent.id, targetCookie).expect(404);
       await organizationWorkspaces(organization).expect(200, {
@@ -1467,6 +1501,29 @@ test(
         diagnostics: incompleteSave.body.diagnostics,
       });
       await validation(siblingWorkspace, demotedCookie).expect(404);
+      await runStatus(
+        siblingWorkspace,
+        draft.workflowId,
+        run.runId,
+        demotedCookie,
+      ).expect(404);
+      await database.query(
+        'INSERT INTO organization_memberships (organization_id, user_id) VALUES ($1, $2)',
+        [organization, outsider],
+      );
+      await database.query(
+        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'editor')",
+        [organization, workspace, outsider],
+      );
+      const otherEditorCookie = (
+        await session.issueForVerifiedUser(outsider)
+      ).split(';')[0];
+      await runStatus(
+        workspace,
+        draft.workflowId,
+        run.runId,
+        otherEditorCookie,
+      ).expect(404);
       await validAdmissionRequest(siblingWorkspace, demotedCookie)
         .send({ expectedRevision: 3 })
         .expect(404);

@@ -98,7 +98,9 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 `POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs` requires an active workspace editor session and the trusted browser origin. Send a positive integer `expectedRevision` and one `Idempotency-Key` header of 1 to 128 printable ASCII characters excluding spaces. The route returns 201 with `runId` and `sourceDraftRevision`, and disables caching. An authorized retry with the same key and revision returns the original response.
 
-Invalid requests return 400, an out-of-scope or missing workflow returns 404, a stale revision or key reuse for a different revision returns 409, and a draft that fails validation returns 422. Admission persists a private snapshot and its run record. Execution and run status are planned.
+Invalid requests return 400, an out-of-scope or missing workflow returns 404, a stale revision or key reuse for a different revision returns 409, and a draft that fails validation returns 422. Admission persists a private snapshot and its run record.
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs/{runId}` returns 200 with `runId`, `workflowId`, `sourceDraftRevision`, UTC `admittedAt`, and `status: "admitted"`. It requires the requesting user's active session and current workspace editor grant, and disables caching. Invalid IDs return 400. A missing run, a run belonging to a different requester, or a run outside the requested workflow scope returns 404. The admitted state records persistence. Execution and its status transitions are planned.
 
 ## Planned workflow and run routes
 

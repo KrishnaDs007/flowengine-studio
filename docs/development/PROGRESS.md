@@ -580,6 +580,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test admission API
 
+**Status** · Committed and pushed in 0562cc0
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52520640363) passed live HTTP admission, retries, and workspace isolation.
+
+## Phase 3 · Draft-test run status
+
 **Status** · Ready for review
 
-Added editor-only draft-test admission with an expected revision and idempotency key. Dispatch and hosted verification are pending.
+Added requester-only reads of draft-test admission status. Dispatch, execution transitions, and hosted verification are pending.

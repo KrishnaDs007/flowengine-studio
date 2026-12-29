@@ -245,6 +245,25 @@ export class WorkflowDraftController {
     return version;
   }
 
+  @Get(':workflowId/draft-test-runs/:runId')
+  @RequireWorkspacePermission('test-draft')
+  @Header('Cache-Control', 'no-store')
+  async readDraftTestRun(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Param('runId', new ParseUUIDPipe()) runId: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const run = await this.postgres.findDraftTestRun(scope, workflowId, runId);
+    if (!run) {
+      throw new NotFoundException();
+    }
+    return { ...run, status: 'admitted' };
+  }
+
   @Post(':workflowId/draft-test-runs')
   @RequireWorkspacePermission('test-draft')
   @Header('Cache-Control', 'no-store')

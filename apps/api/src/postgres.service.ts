@@ -86,6 +86,37 @@ export class PostgresService implements OnModuleDestroy {
   private readonly logger = new Logger(PostgresService.name);
   private pool?: Pool;
 
+  async findDraftTestRun(
+    scope: WorkspaceScope,
+    workflowId: string,
+    runId: string,
+  ) {
+    const { rows } = await this.getPool().query<{
+      runId: string;
+      workflowId: string;
+      sourceDraftRevision: number;
+      admittedAt: string;
+    }>(
+      `SELECT run.id AS "runId", run.workflow_id AS "workflowId",
+              snapshot.source_draft_revision AS "sourceDraftRevision",
+              to_char(run.admitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "admittedAt"
+       FROM workflow_draft_test_runs AS run
+       JOIN workflow_draft_snapshots AS snapshot
+         ON (run.organization_id, run.workspace_id, run.workflow_id, run.snapshot_id) =
+            (snapshot.organization_id, snapshot.workspace_id, snapshot.workflow_id, snapshot.id)
+       WHERE run.organization_id = $1 AND run.workspace_id = $2 AND run.workflow_id = $3
+         AND run.id = $4 AND run.requested_by_id = $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        runId,
+        scope.userId,
+      ],
+    );
+    return rows[0] ?? null;
+  }
+
   async listWorkflows(
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     cursor: WorkspaceCursor | null,
