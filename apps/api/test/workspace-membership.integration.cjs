@@ -4,6 +4,10 @@ const { test } = require('node:test');
 const { Client } = require('pg');
 const request = require('supertest');
 const { createApi } = require('../dist/create-api.js');
+const {
+  admitDraftTestRun,
+  captureDraftTestSnapshot,
+} = require('../dist/draft-test-admission.js');
 const { PostgresService } = require('../dist/postgres.service.js');
 const {
   SessionIssuanceService,
@@ -279,6 +283,47 @@ test(
         graph: { nodes: [], edges: [] },
       };
       assert.deepEqual(createdWorkflow.body, draft);
+      const workflowList = (
+        org = organization,
+        ws = workspace,
+        sessionCookie = targetCookie,
+      ) =>
+        request(app.getHttpServer())
+          .get(workflowPath(org, ws))
+          .set('Cookie', sessionCookie);
+      const secondWorkflow = await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: 'Other report' })
+        .expect(201);
+      await database.query(
+        "UPDATE workflows SET created_at = '2026-01-01T00:00:00Z' WHERE organization_id = $1 AND workspace_id = $2",
+        [organization, workspace],
+      );
+      await workflowList(organization, workspace, cookie).expect(403);
+      await workflowList().query({ cursor: 'invalid' }).expect(400);
+      const firstWorkflowPage = await workflowList()
+        .query({ limit: 1 })
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      assert.ok(firstWorkflowPage.body.nextCursor);
+      const secondWorkflowPage = await workflowList()
+        .query({ cursor: firstWorkflowPage.body.nextCursor })
+        .expect(200);
+      assert.equal(secondWorkflowPage.body.nextCursor, null);
+      const listedWorkflows = [
+        ...firstWorkflowPage.body.items,
+        ...secondWorkflowPage.body.items,
+      ];
+      assert.deepEqual(
+        listedWorkflows.map(({ workflowId }) => workflowId),
+        [draft.workflowId, secondWorkflow.body.workflowId].sort().reverse(),
+      );
+      assert.ok(
+        listedWorkflows.every(
+          ({ revision, createdAt }) =>
+            revision === 1 && createdAt === '2026-01-01T00:00:00.000000Z',
+        ),
+      );
       const readDraft = (org, ws, workflowId, sessionCookie) =>
         request(app.getHttpServer())
           .get(`${workflowPath(org, ws)}/${workflowId}/draft`)
@@ -313,6 +358,22 @@ test(
         .set('Origin', origin)
         .send({ ...originalSave, graph: { nodes: [] } })
         .expect(400);
+      for (const graph of [
+        { nodes: Array(101).fill(null), edges: [] },
+        { nodes: [], edges: Array(501).fill(null) },
+        { ...draft.graph, label: 'é'.repeat(32 * 1024) },
+      ]) {
+        await saveDraft()
+          .set('Origin', origin)
+          .send({ expectedRevision: 1, graph })
+          .expect(413);
+      }
+      await readDraft(
+        organization,
+        workspace,
+        draft.workflowId,
+        targetCookie,
+      ).expect(200, draft);
       const manualTrigger = (id) => ({
         id,
         type: 'trigger.manual',
@@ -360,6 +421,216 @@ test(
         draft.workflowId,
         targetCookie,
       ).expect(200, savedDraft);
+      const captureSnapshot = (scope, expectedRevision) =>
+        postgres.withTransaction((transaction) =>
+          captureDraftTestSnapshot(
+            transaction,
+            scope,
+            draft.workflowId,
+            expectedRevision,
+          ),
+        );
+      await assert.rejects(captureSnapshot(targetScope, 1), { status: 409 });
+      await assert.rejects(
+        captureSnapshot({ ...targetScope, userId: admin }, 2),
+        { status: 403 },
+      );
+      let rolledBackSnapshot;
+      await assert.rejects(
+        postgres.withTransaction(async (transaction) => {
+          rolledBackSnapshot = await captureDraftTestSnapshot(
+            transaction,
+            targetScope,
+            draft.workflowId,
+            2,
+          );
+          throw new Error('Admission failed');
+        }),
+        /Admission failed/,
+      );
+      const snapshot = await captureSnapshot(targetScope, 2);
+      assert.equal(snapshot.sourceDraftRevision, 2);
+      const snapshots = () =>
+        database.query(
+          'SELECT id, graph FROM workflow_draft_snapshots WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3 ORDER BY id',
+          [organization, workspace, draft.workflowId],
+        );
+      const expectedSnapshots = [
+        { id: snapshot.snapshotId, graph: savedDraft.graph },
+      ];
+      assert.notEqual(snapshot.snapshotId, rolledBackSnapshot.snapshotId);
+      assert.deepEqual((await snapshots()).rows, expectedSnapshots);
+      const runRecords = () =>
+        database.query(
+          'SELECT id, snapshot_id, requested_by_id FROM workflow_draft_test_runs WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3',
+          [organization, workspace, draft.workflowId],
+        );
+      const failingAdmission = {
+        withTransaction: (work) =>
+          postgres.withTransaction(async (transaction) => {
+            await work(transaction);
+            throw new Error('Run admission failed');
+          }),
+      };
+      const admissionKey = 'draft-test-fixture';
+      const admissionRequest = (ws = workspace, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .post(
+            `${workflowPath(organization, ws)}/${draft.workflowId}/draft-test-runs`,
+          )
+          .set('Cookie', sessionCookie);
+      const validAdmissionRequest = (ws, sessionCookie) =>
+        admissionRequest(ws, sessionCookie)
+          .set('Origin', origin)
+          .set('Idempotency-Key', admissionKey);
+      await assert.rejects(
+        admitDraftTestRun(
+          failingAdmission,
+          targetScope,
+          draft.workflowId,
+          2,
+          admissionKey,
+        ),
+        /Run admission failed/,
+      );
+      assert.deepEqual((await runRecords()).rows, []);
+      assert.deepEqual((await snapshots()).rows, expectedSnapshots);
+      await admissionRequest()
+        .set('Idempotency-Key', admissionKey)
+        .send({ expectedRevision: 2 })
+        .expect(403);
+      await validAdmissionRequest(workspace, cookie)
+        .send({ expectedRevision: 2 })
+        .expect(403);
+      await admissionRequest()
+        .set('Origin', origin)
+        .send({ expectedRevision: 2 })
+        .expect(400);
+      await admissionRequest()
+        .set('Origin', origin)
+        .set('Idempotency-Key', [admissionKey, 'other-key'])
+        .send({ expectedRevision: 2 })
+        .expect(400);
+      await validAdmissionRequest().send({ expectedRevision: 0 }).expect(400);
+      const [admission, replay] = await Promise.all([
+        validAdmissionRequest()
+          .send({ expectedRevision: 2 })
+          .expect('Cache-Control', 'no-store')
+          .expect(201),
+        validAdmissionRequest().send({ expectedRevision: 2 }).expect(201),
+      ]);
+      const run = await admitDraftTestRun(
+        postgres,
+        targetScope,
+        draft.workflowId,
+        2,
+        admissionKey,
+      );
+      assert.deepEqual(admission.body, {
+        runId: run.runId,
+        sourceDraftRevision: 2,
+      });
+      assert.deepEqual(replay.body, admission.body);
+      const statusPath = (ws, workflowId, runId) =>
+        `${workflowPath(organization, ws)}/${workflowId}/draft-test-runs/${runId}`;
+      const runStatus = (
+        ws = workspace,
+        workflowId = draft.workflowId,
+        runId = run.runId,
+        sessionCookie = targetCookie,
+      ) =>
+        request(app.getHttpServer())
+          .get(statusPath(ws, workflowId, runId))
+          .set('Cookie', sessionCookie);
+      const admitted = await runStatus()
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      assert.match(admitted.body.admittedAt, /^\d{4}-\d\d-\d\dT.*\.\d{6}Z$/);
+      assert.deepEqual(admitted.body, {
+        runId: run.runId,
+        workflowId: draft.workflowId,
+        sourceDraftRevision: 2,
+        admittedAt: admitted.body.admittedAt,
+        status: 'admitted',
+      });
+      await request(app.getHttpServer())
+        .get(statusPath(workspace, draft.workflowId, run.runId))
+        .expect(401);
+      await runStatus(workspace, draft.workflowId, run.runId, cookie).expect(
+        403,
+      );
+      await runStatus(workspace, draft.workflowId, 'invalid').expect(400);
+      await runStatus(workspace, draft.workflowId, randomUUID()).expect(404);
+      await runStatus(workspace, secondWorkflow.body.workflowId).expect(404);
+      await validAdmissionRequest().send({ expectedRevision: 1 }).expect(409);
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          targetScope,
+          draft.workflowId,
+          1,
+          admissionKey,
+        ),
+        { status: 409 },
+      );
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          { ...targetScope, userId: admin },
+          draft.workflowId,
+          2,
+          admissionKey,
+        ),
+        { status: 403 },
+      );
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          targetScope,
+          draft.workflowId,
+          2,
+          'bad key',
+        ),
+        { status: 400 },
+      );
+      const changeDraftRevision = (revision) =>
+        database.query(
+          'UPDATE workflow_drafts SET revision = $4 WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3',
+          [organization, workspace, draft.workflowId, revision],
+        );
+      await changeDraftRevision(3);
+      try {
+        await runStatus().expect(200, admitted.body);
+        assert.deepEqual(
+          await admitDraftTestRun(
+            postgres,
+            targetScope,
+            draft.workflowId,
+            2,
+            admissionKey,
+          ),
+          run,
+        );
+        await assert.rejects(
+          admitDraftTestRun(
+            postgres,
+            targetScope,
+            draft.workflowId,
+            3,
+            admissionKey,
+          ),
+          { status: 409 },
+        );
+      } finally {
+        await changeDraftRevision(2);
+      }
+      assert.equal(run.sourceDraftRevision, 2);
+      assert.deepEqual((await runRecords()).rows, [
+        { id: run.runId, snapshot_id: run.snapshotId, requested_by_id: target },
+      ]);
+      expectedSnapshots.push({ id: run.snapshotId, graph: savedDraft.graph });
+      expectedSnapshots.sort((left, right) => left.id.localeCompare(right.id));
+      assert.deepEqual((await snapshots()).rows, expectedSnapshots);
       const visible = await discovery(targetCookie)
         .set('X-User-Id', admin)
         .expect(200);
@@ -368,7 +639,7 @@ test(
         .expect('Cache-Control', 'no-store')
         .expect(200, {
           ...visible.body.items[0],
-          permissions: ['edit-draft', 'test-draft'],
+          permissions: ['read-workflows', 'edit-draft', 'test-draft'],
         });
       const adminDetails = await details(workspace, cookie).expect(200);
       assert.deepEqual(adminDetails.body.permissions, [
@@ -532,6 +803,23 @@ test(
       );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
+      await runStatus().expect(403);
+      await workflowList().expect(200);
+      const validation = (ws, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(
+            `${workflowPath(organization, ws)}/${draft.workflowId}/draft/validation`,
+          )
+          .set('Cookie', sessionCookie);
+      await validation(workspace)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, {
+          workflowId: draft.workflowId,
+          revision: 2,
+          publishable: true,
+          diagnostics: [],
+        });
+      await validation(workspace, cookie).expect(403);
       const publishDraft = (
         org = organization,
         ws = workspace,
@@ -577,6 +865,70 @@ test(
           [organization, workspace, version.body.versionId],
         );
         assert.deepEqual(snapshot.rows, [{ graph: savedDraft.graph }]);
+        const versionRead = (
+          org,
+          ws,
+          workflowId,
+          versionId,
+          sessionCookie = targetCookie,
+        ) =>
+          request(app.getHttpServer())
+            .get(`${workflowPath(org, ws)}/${workflowId}/versions/${versionId}`)
+            .set('Cookie', sessionCookie);
+        // Use the fixture connection so reads can see the rollback-only version.
+        const versionConnection = t.mock.method(
+          postgres,
+          'getPool',
+          () => database,
+        );
+        try {
+          const published = await versionRead(
+            organization,
+            workspace,
+            draft.workflowId,
+            version.body.versionId,
+          )
+            .expect('Cache-Control', 'no-store')
+            .expect(200);
+          assert.match(
+            published.body.publishedAt,
+            /^\d{4}-\d\d-\d\dT.*\.\d{6}Z$/,
+          );
+          assert.deepEqual(published.body, {
+            ...version.body,
+            workflowId: draft.workflowId,
+            graph: savedDraft.graph,
+            publishedAt: published.body.publishedAt,
+          });
+          await versionRead(
+            organization,
+            workspace,
+            secondWorkflow.body.workflowId,
+            version.body.versionId,
+          ).expect(404);
+          await versionRead(
+            otherOrganization,
+            otherWorkspace,
+            draft.workflowId,
+            version.body.versionId,
+            cookie,
+          ).expect(404);
+          await versionRead(
+            organization,
+            workspace,
+            draft.workflowId,
+            version.body.versionId,
+            cookie,
+          ).expect(403);
+          await versionRead(
+            organization,
+            workspace,
+            draft.workflowId,
+            'invalid',
+          ).expect(400);
+        } finally {
+          versionConnection.mock.restore();
+        }
         const audit = await database.query(
           'SELECT actor_user_id, target_id, request_id FROM audit_events WHERE organization_id = $1 AND workspace_id = $2 AND action = $3',
           [organization, workspace, 'workflow.published'],
@@ -604,6 +956,76 @@ test(
           .send({ expectedRevision: 2 })
           .expect(201);
         assert.equal(nextVersion.body.number, 2);
+        const versionHistory = (
+          org = organization,
+          ws = workspace,
+          workflowId = draft.workflowId,
+          sessionCookie = targetCookie,
+        ) =>
+          request(app.getHttpServer())
+            .get(`${workflowPath(org, ws)}/${workflowId}/versions`)
+            .set('Cookie', sessionCookie);
+        const historyConnection = t.mock.method(
+          postgres,
+          'getPool',
+          () => database,
+        );
+        try {
+          const firstVersionPage = await versionHistory()
+            .query({ limit: 1 })
+            .expect('Cache-Control', 'no-store')
+            .expect(200);
+          assert.equal(firstVersionPage.body.nextCursor, '2');
+          const secondVersionPage = await versionHistory()
+            .query({ cursor: '2' })
+            .expect(200);
+          assert.equal(secondVersionPage.body.nextCursor, null);
+          const items = [
+            ...firstVersionPage.body.items,
+            ...secondVersionPage.body.items,
+          ];
+          assert.deepEqual(
+            items.map(({ versionId, number }) => ({ versionId, number })),
+            [
+              { versionId: nextVersion.body.versionId, number: 2 },
+              { versionId: version.body.versionId, number: 1 },
+            ],
+          );
+          assert.ok(
+            items.every(
+              (item) =>
+                !Object.hasOwn(item, 'graph') && item.sourceDraftRevision === 2,
+            ),
+          );
+          await versionHistory()
+            .query({ cursor: '1' })
+            .expect(200, { items: [], nextCursor: null });
+          await versionHistory().query({ cursor: '2147483648' }).expect(400);
+          await versionHistory(
+            organization,
+            workspace,
+            secondWorkflow.body.workflowId,
+          ).expect(200, { items: [], nextCursor: null });
+          await versionHistory(
+            otherOrganization,
+            otherWorkspace,
+            draft.workflowId,
+            cookie,
+          ).expect(404);
+        } finally {
+          historyConnection.mock.restore();
+        }
+        await database.query(
+          'UPDATE workflow_drafts SET graph = $2::jsonb WHERE workflow_id = $1',
+          [
+            draft.workflowId,
+            JSON.stringify({
+              ...savedDraft.graph,
+              label: 'é'.repeat(32 * 1024),
+            }),
+          ],
+        );
+        await publishDraft().send({ expectedRevision: 2 }).expect(422);
         await database.query(
           'UPDATE workflow_drafts SET graph = \'{"nodes":[],"edges":[]}\' WHERE workflow_id = $1',
           [draft.workflowId],
@@ -635,6 +1057,7 @@ test(
         await database.query('ROLLBACK');
       }
       assert.deepEqual(updatedDetails.body.permissions, [
+        'read-workflows',
         'publish-workflow',
         'read-runs',
         'cancel-run',
@@ -644,6 +1067,7 @@ test(
         'operator',
       );
       const revoked = await remove().expect(204);
+      await runStatus().expect(404);
       await history(organization, targetCookie).expect(404);
       await eventDetails(existingEvent.id, targetCookie).expect(404);
       await organizationWorkspaces(organization).expect(200, {
@@ -1025,6 +1449,10 @@ test(
         .set('Origin', origin)
         .send({ expectedRevision: 2, graph: draft.graph })
         .expect(404);
+      await workflowList(organization, siblingWorkspace, demotedCookie).expect(
+        200,
+        { items: [], nextCursor: null },
+      );
       await readDraft(
         organization,
         workspace,
@@ -1042,7 +1470,7 @@ test(
         revision: 3,
         graph: incompleteGraph,
       };
-      await saveDraft(workspace, demotedCookie)
+      const incompleteSave = await saveDraft(workspace, demotedCookie)
         .set('Origin', origin)
         .send({ expectedRevision: 2, graph: incompleteGraph })
         .expect(200, {
@@ -1066,12 +1494,75 @@ test(
         draft.workflowId,
         demotedCookie,
       ).expect(200, incompleteDraft);
+      await validation(workspace, demotedCookie).expect(200, {
+        workflowId: draft.workflowId,
+        revision: 3,
+        publishable: false,
+        diagnostics: incompleteSave.body.diagnostics,
+      });
+      await validation(siblingWorkspace, demotedCookie).expect(404);
+      await runStatus(
+        siblingWorkspace,
+        draft.workflowId,
+        run.runId,
+        demotedCookie,
+      ).expect(404);
+      await database.query(
+        'INSERT INTO organization_memberships (organization_id, user_id) VALUES ($1, $2)',
+        [organization, outsider],
+      );
+      await database.query(
+        "INSERT INTO workspace_memberships (organization_id, workspace_id, user_id, role) VALUES ($1, $2, $3, 'editor')",
+        [organization, workspace, outsider],
+      );
+      const otherEditorCookie = (
+        await session.issueForVerifiedUser(outsider)
+      ).split(';')[0];
+      await runStatus(
+        workspace,
+        draft.workflowId,
+        run.runId,
+        otherEditorCookie,
+      ).expect(404);
+      await validAdmissionRequest(siblingWorkspace, demotedCookie)
+        .send({ expectedRevision: 3 })
+        .expect(404);
+      await admissionRequest(workspace, demotedCookie)
+        .set('Origin', origin)
+        .set('Idempotency-Key', 'invalid-draft-fixture')
+        .send({ expectedRevision: 3 })
+        .expect(422);
+      const editorScope = { ...targetScope, userId: demotedUser };
+      await assert.rejects(captureSnapshot(editorScope, 3), { status: 422 });
+      await assert.rejects(
+        captureSnapshot({ ...editorScope, workspaceId: siblingWorkspace }, 3),
+        { status: 404 },
+      );
+      await assert.rejects(
+        admitDraftTestRun(
+          postgres,
+          { ...editorScope, workspaceId: siblingWorkspace },
+          draft.workflowId,
+          3,
+          admissionKey,
+        ),
+        { status: 404 },
+      );
+      assert.deepEqual((await snapshots()).rows, expectedSnapshots);
     } finally {
       try {
         const workspaces = [workspace, otherWorkspace, siblingWorkspace].filter(
           Boolean,
         );
         if (workspaces.length) {
+          await database.query(
+            'DELETE FROM workflow_draft_test_runs WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
+          await database.query(
+            'DELETE FROM workflow_draft_snapshots WHERE workspace_id = ANY($1::uuid[])',
+            [workspaces],
+          );
           await database.query(
             'DELETE FROM workflow_drafts WHERE workspace_id = ANY($1::uuid[])',
             [workspaces],

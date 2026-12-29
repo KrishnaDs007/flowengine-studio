@@ -61,7 +61,9 @@ Audit reads return events only from the workspace in the URL, even when the call
 
 ## Workflow drafts
 
-These routes require an active session and the workspace editor role. Creation and saves require the trusted browser origin. Successful responses disable caching. A missing draft or a draft outside the requested workspace returns 404.
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows` requires an active session and an editor or operator grant in that workspace. It returns `items` and `nextCursor`. Each summary includes `workflowId`, `name`, `revision`, and `createdAt`. The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` to continue newest-first by creation time and workflow ID. The response disables caching.
+
+Creating, reading, and saving a draft require an active session and the workspace editor role. Creation and saves require the trusted browser origin. Successful responses disable caching. A missing draft or a draft outside the requested workspace returns 404.
 
 | Method and path | Input and success |
 | --- | --- |
@@ -70,6 +72,8 @@ These routes require an active session and the workspace editor role. Creation a
 | PUT /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft | JSON with `expectedRevision` and the replacement `graph`. Returns 200 with the updated draft, incremented revision, and `diagnostics`. A revision conflict returns 409. |
 
 Saves require a positive integer revision and a graph object with `nodes` and `edges` arrays. Invalid request shapes return 400. A rejected save leaves the stored graph and revision intact. Graph diagnostics are advisory and allow editors to save incomplete drafts.
+
+Graphs may contain up to 100 nodes and 500 edges, and their complete serialized UTF-8 JSON may use up to 64 KiB (65,536 bytes). Draft saves above any limit return 413. Publishing a stored draft above a limit returns 422. Such drafts can still be read and replaced with a graph within the limits.
 
 Nodes and edges use nonblank string IDs unique within their respective arrays. Edges refer to nodes through `sourceNodeId` and `targetNodeId`. The save returns diagnostics for malformed entries, duplicate IDs, missing endpoints, directed cycles, and trigger and node-contract violations. Each diagnostic has a `code`, a safe `message`, and a `nodeId` or `edgeId` where available. A graph with no issues returns an empty array.
 
@@ -82,13 +86,26 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 ## Workflow publishing
 
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft/validation` requires an active editor or operator grant and returns `workflowId`, `revision`, `publishable`, and `diagnostics`. It uses the same graph checks as publishing and disables caching. It performs no writes. A missing or out-of-scope draft returns 404.
+
 `POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires a workspace operator, an active session, and the trusted browser origin. Send `expectedRevision` to publish that draft as a new immutable version. Success returns 201 with `versionId`, `number`, and `sourceDraftRevision`. A missing scoped draft returns 404, a stale revision returns 409, and a graph with diagnostics returns 422. The version and its audit event commit together.
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions/{versionId}` requires an active editor or operator grant. It returns 200 with the published `graph`, `workflowId`, `versionId`, `number`, `sourceDraftRevision`, and UTC `publishedAt`. Responses disable caching. A missing or out-of-scope version returns 404.
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires the same grant and returns `items` and `nextCursor`. Each summary contains `workflowId`, `versionId`, `number`, `sourceDraftRevision`, and `publishedAt`. Results are ordered by descending version number. The default limit is 25, with a range of 1 to 100. Pass `nextCursor` as `cursor` to request older versions. A workflow without matching versions returns an empty page. A missing or out-of-scope workflow returns 404.
+
+## Draft-test admission
+
+`POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs` requires an active workspace editor session and the trusted browser origin. Send a positive integer `expectedRevision` and one `Idempotency-Key` header of 1 to 128 printable ASCII characters excluding spaces. The route returns 201 with `runId` and `sourceDraftRevision`, and disables caching. An authorized retry with the same key and revision returns the original response.
+
+Invalid requests return 400, an out-of-scope or missing workflow returns 404, a stale revision or key reuse for a different revision returns 409, and a draft that fails validation returns 422. Admission persists a private snapshot and its run record.
+
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs/{runId}` returns 200 with `runId`, `workflowId`, `sourceDraftRevision`, UTC `admittedAt`, and `status: "admitted"`. It requires the requesting user's active session and current workspace editor grant, and disables caching. Invalid IDs return 400. A missing run, a run belonging to a different requester, or a run outside the requested workflow scope returns 404. The admitted state records persistence. Execution and its status transitions are planned.
 
 ## Planned workflow and run routes
 
 | Method and path | Input and success |
 | --- | --- |
-| GET /api/v1/workspaces/{workspaceId}/workflows | Cursor and limit. 200 with items and nextCursor. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/runs | Source is published version ID or draft revision, plus input and Idempotency-Key. 202 with run ID and status URL. |
 | POST /api/v1/webhooks/{triggerId} | Signed raw body and delivery identity. 202 with accepted run ID. |
 | GET /api/v1/workspaces/{workspaceId}/runs | Filters for workflow and state, cursor and limit. 200 with summaries. |

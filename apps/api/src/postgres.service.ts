@@ -22,6 +22,18 @@ type WorkflowDraft = {
   graph: Record<string, unknown>;
 };
 
+type WorkflowVersionSummary = {
+  versionId: string;
+  workflowId: string;
+  number: number;
+  sourceDraftRevision: number;
+  publishedAt: string;
+};
+
+const workflowVersionSummaryColumns = `id AS "versionId", workflow_id AS "workflowId", number,
+  source_draft_revision AS "sourceDraftRevision",
+  to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt"`;
+
 type WorkspaceAuditEvent = WorkspaceCursor & {
   actorUserId: string;
   action: string;
@@ -74,6 +86,69 @@ export class PostgresService implements OnModuleDestroy {
   private readonly logger = new Logger(PostgresService.name);
   private pool?: Pool;
 
+  async findDraftTestRun(
+    scope: WorkspaceScope,
+    workflowId: string,
+    runId: string,
+  ) {
+    const { rows } = await this.getPool().query<{
+      runId: string;
+      workflowId: string;
+      sourceDraftRevision: number;
+      admittedAt: string;
+    }>(
+      `SELECT run.id AS "runId", run.workflow_id AS "workflowId",
+              snapshot.source_draft_revision AS "sourceDraftRevision",
+              to_char(run.admitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "admittedAt"
+       FROM workflow_draft_test_runs AS run
+       JOIN workflow_draft_snapshots AS snapshot
+         ON (run.organization_id, run.workspace_id, run.workflow_id, run.snapshot_id) =
+            (snapshot.organization_id, snapshot.workspace_id, snapshot.workflow_id, snapshot.id)
+       WHERE run.organization_id = $1 AND run.workspace_id = $2 AND run.workflow_id = $3
+         AND run.id = $4 AND run.requested_by_id = $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        runId,
+        scope.userId,
+      ],
+    );
+    return rows[0] ?? null;
+  }
+
+  async listWorkflows(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    cursor: WorkspaceCursor | null,
+    limit: number,
+  ) {
+    const { rows } = await this.getPool().query<{
+      workflowId: string;
+      name: string;
+      revision: number;
+      createdAt: string;
+    }>(
+      `SELECT workflow.id AS "workflowId", workflow.name, draft.revision,
+              to_char(workflow.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+       FROM workflows AS workflow
+       JOIN workflow_drafts AS draft
+         ON (draft.organization_id, draft.workspace_id, draft.workflow_id) =
+            (workflow.organization_id, workflow.workspace_id, workflow.id)
+       WHERE workflow.organization_id = $1 AND workflow.workspace_id = $2
+         AND ($3::timestamptz IS NULL OR (workflow.created_at, workflow.id) < ($3::timestamptz, $4::uuid))
+       ORDER BY workflow.created_at DESC, workflow.id DESC
+       LIMIT $5`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+      ],
+    );
+    return rows;
+  }
+
   async createWorkflowDraft(
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     name: string,
@@ -93,6 +168,57 @@ export class PostgresService implements OnModuleDestroy {
       [scope.organizationId, scope.workspaceId, name],
     );
     return rows[0];
+  }
+
+  async listWorkflowVersions(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    workflowId: string,
+    cursor: number | undefined,
+    limit: number,
+  ): Promise<WorkflowVersionSummary[] | null> {
+    const { rows } = await this.getPool().query<{
+      item: WorkflowVersionSummary | null;
+    }>(
+      `SELECT to_jsonb(version) AS item
+       FROM workflows AS workflow
+       LEFT JOIN LATERAL (
+         SELECT ${workflowVersionSummaryColumns}
+         FROM workflow_versions
+         WHERE organization_id = workflow.organization_id
+           AND workspace_id = workflow.workspace_id AND workflow_id = workflow.id
+           AND ($4::integer IS NULL OR number < $4::integer)
+         ORDER BY number DESC
+         LIMIT $5
+       ) AS version ON true
+       WHERE workflow.organization_id = $1 AND workflow.workspace_id = $2 AND workflow.id = $3
+       ORDER BY version.number DESC`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        cursor ?? null,
+        limit,
+      ],
+    );
+    return rows.length
+      ? rows.flatMap(({ item }) => (item ? [item] : []))
+      : null;
+  }
+
+  async findWorkflowVersion(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    workflowId: string,
+    versionId: string,
+  ) {
+    const { rows } = await this.getPool().query<
+      WorkflowVersionSummary & { graph: Record<string, unknown> }
+    >(
+      `SELECT ${workflowVersionSummaryColumns}, graph
+       FROM workflow_versions
+       WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3 AND id = $4`,
+      [scope.organizationId, scope.workspaceId, workflowId, versionId],
+    );
+    return rows[0] ?? null;
   }
 
   async findWorkflowDraft(

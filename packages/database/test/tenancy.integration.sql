@@ -37,6 +37,8 @@ DECLARE
     workflow uuid;
     draft record;
     version_id uuid;
+    snapshot_id uuid;
+    requester_id uuid;
     wrong_scope record;
 BEGIN
     INSERT INTO organizations (name) VALUES ('Draft tenant') RETURNING id INTO first_org;
@@ -151,6 +153,60 @@ BEGIN
     BEGIN
         TRUNCATE workflow_versions;
         RAISE EXCEPTION 'Expected published version truncation to be rejected';
+    EXCEPTION
+        WHEN SQLSTATE '55000' THEN NULL;
+    END;
+
+    INSERT INTO workflow_draft_snapshots (organization_id, workspace_id, workflow_id, source_draft_revision, graph)
+    SELECT organization_id, workspace_id, workflow_id, revision, graph FROM workflow_drafts
+    WHERE organization_id = first_org AND workspace_id = first_workspace AND workflow_id = workflow
+    RETURNING id INTO STRICT snapshot_id;
+
+    INSERT INTO users DEFAULT VALUES RETURNING id INTO requester_id;
+    INSERT INTO workflow_draft_test_runs (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
+    VALUES (first_org, first_workspace, workflow, snapshot_id, requester_id);
+
+    BEGIN
+        INSERT INTO workflow_draft_test_runs (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
+        VALUES (first_org, sibling_workspace, workflow, snapshot_id, requester_id);
+        RAISE EXCEPTION 'Expected a run using another workspace snapshot to be rejected';
+    EXCEPTION
+        WHEN foreign_key_violation THEN NULL;
+    END;
+
+    BEGIN
+        DELETE FROM workflow_draft_snapshots WHERE id = snapshot_id;
+        RAISE EXCEPTION 'Expected a snapshot referenced by a run to be protected';
+    EXCEPTION
+        WHEN restrict_violation OR foreign_key_violation THEN NULL;
+    END;
+
+    FOR wrong_scope IN SELECT * FROM (VALUES
+        (first_org, sibling_workspace), (second_org, other_workspace)
+    ) AS scopes(org_id, ws_id)
+    LOOP
+        BEGIN
+            INSERT INTO workflow_draft_snapshots (organization_id, workspace_id, workflow_id, source_draft_revision, graph)
+            VALUES (wrong_scope.org_id, wrong_scope.ws_id, workflow, 2, draft.graph);
+            RAISE EXCEPTION 'Expected a draft snapshot in another scope to be rejected';
+        EXCEPTION
+            WHEN foreign_key_violation THEN NULL;
+        END;
+    END LOOP;
+
+    UPDATE workflow_drafts SET revision = 3, graph = '{"nodes":[],"edges":[]}'
+    WHERE organization_id = first_org AND workspace_id = first_workspace AND workflow_id = workflow;
+    IF NOT EXISTS (
+        SELECT 1 FROM workflow_draft_snapshots
+        WHERE id = snapshot_id AND source_draft_revision = 2
+          AND graph = '{"nodes":[{"id":"next"}],"edges":[]}'::jsonb
+    ) THEN
+        RAISE EXCEPTION 'Expected the draft snapshot to retain its original revision and graph';
+    END IF;
+
+    BEGIN
+        UPDATE workflow_draft_snapshots SET source_draft_revision = 3 WHERE id = snapshot_id;
+        RAISE EXCEPTION 'Expected a draft snapshot update to be rejected';
     EXCEPTION
         WHEN SQLSTATE '55000' THEN NULL;
     END;

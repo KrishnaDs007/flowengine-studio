@@ -520,6 +520,72 @@ Added operator-only publishing with atomic version and audit persistence. The de
 
 ## Phase 3 · Typed ports and graph reachability
 
+**Status** · Committed and pushed in e3d4e38
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52064093936) passed live publishing assertions for compatible ports, type mismatches, and disconnected nodes.
+
+## Phase 3 · Workflow graph limits
+
+**Status** · Committed and pushed in d218d7b
+
+Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52511654154) passed the live limit assertions.
+
+## Phase 3 · Workspace workflow listing
+
+**Status** · Committed and pushed in ad26305
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52512618665) applied the pagination index and passed workflow listing and workspace isolation tests.
+
+## Phase 3 · Published workflow version details
+
+**Status** · Committed and pushed in f666a1f
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52513416391) passed live version lookup and isolation assertions with zero skips.
+
+## Phase 3 · Published workflow version history
+
+**Status** · Committed and pushed in f0148ea
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52514045097) passed live version pagination and workspace isolation tests.
+
+## Phase 3 · Draft publishability checks
+
+**Status** · Committed and pushed in 6401b21
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52516609026) passed the live draft validation and workspace isolation tests.
+
+## Phase 3 · Draft-test snapshot persistence
+
+**Status** · Committed and pushed in 3028358
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52517495011) applied the snapshot migration and passed tenant isolation and immutability assertions.
+
+## Phase 3 · Draft-test admission preparation
+
+**Status** · Committed and pushed in bd84a19
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52518342458) passed live snapshot capture, rollback, and workspace isolation tests.
+
+## Phase 3 · Draft-test run persistence
+
+**Status** · Committed and pushed in 9a600f7
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52519031769) applied the run migration and passed tenant isolation and run-and-snapshot rollback tests.
+
+## Phase 3 · Draft-test admission idempotency
+
+**Status** · Committed and pushed in 44f6272
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52519710645) applied the idempotency migration and passed concurrent retries and revision conflicts.
+
+## Phase 3 · Draft-test admission API
+
+**Status** · Committed and pushed in 0562cc0
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52520640363) passed live HTTP admission, retries, and workspace isolation.
+
+## Phase 3 · Draft-test run status
+
 **Status** · Ready for review
 
-Added directional port validation, exact type matching, and reachability from the trigger through compatible edges. Hosted verification is pending.
+Added requester-only reads of draft-test admission status. Dispatch, execution transitions, and hosted verification are pending.

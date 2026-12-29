@@ -1,4 +1,11 @@
+import {
+  hasWorkflowGraphArrays,
+  isWorkflowGraphWithinLimits,
+} from './workflow-graph-limits';
+
 const messages = {
+  INVALID_GRAPH: 'The graph must contain nodes and edges arrays.',
+  GRAPH_LIMIT_EXCEEDED: 'The graph exceeds the size or item limits.',
   INVALID_NODE: 'Each node must have a nonblank ID.',
   DUPLICATE_NODE_ID: 'Node IDs must be unique.',
   INVALID_EDGE:
@@ -58,6 +65,20 @@ type Diagnostic = {
   nodeId?: string;
   edgeId?: string;
 };
+
+export function validateWorkflowForPublishing(
+  graph: Record<string, unknown>,
+): Diagnostic[] {
+  if (!hasWorkflowGraphArrays(graph)) {
+    return [{ code: 'INVALID_GRAPH', message: messages.INVALID_GRAPH }];
+  }
+  if (!isWorkflowGraphWithinLimits(graph)) {
+    return [
+      { code: 'GRAPH_LIMIT_EXCEEDED', message: messages.GRAPH_LIMIT_EXCEEDED },
+    ];
+  }
+  return validateWorkflowDraftGraph(graph.nodes, graph.edges);
+}
 
 type Vertex = { incoming: number; outgoing: Vertex[] };
 

@@ -5,6 +5,7 @@ export type WorkspaceAction =
   | 'manage-memberships'
   | 'manage-credentials'
   | 'read-audit'
+  | 'read-workflows'
   | 'edit-draft'
   | 'test-draft'
   | 'publish-workflow'
@@ -23,6 +24,7 @@ const allowedRoles: Record<WorkspaceAction, readonly WorkspaceRole[]> = {
   'manage-memberships': ['admin'],
   'manage-credentials': ['admin'],
   'read-audit': ['admin'],
+  'read-workflows': ['editor', 'operator'],
   'edit-draft': ['editor'],
   'test-draft': ['editor'],
   'publish-workflow': ['operator'],
