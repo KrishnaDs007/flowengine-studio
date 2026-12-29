@@ -473,6 +473,16 @@ test(
           }),
       };
       const admissionKey = 'draft-test-fixture';
+      const admissionRequest = (ws = workspace, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .post(
+            `${workflowPath(organization, ws)}/${draft.workflowId}/draft-test-runs`,
+          )
+          .set('Cookie', sessionCookie);
+      const validAdmissionRequest = (ws, sessionCookie) =>
+        admissionRequest(ws, sessionCookie)
+          .set('Origin', origin)
+          .set('Idempotency-Key', admissionKey);
       await assert.rejects(
         admitDraftTestRun(
           failingAdmission,
@@ -485,23 +495,43 @@ test(
       );
       assert.deepEqual((await runRecords()).rows, []);
       assert.deepEqual((await snapshots()).rows, expectedSnapshots);
-      const [run, replay] = await Promise.all([
-        admitDraftTestRun(
-          postgres,
-          targetScope,
-          draft.workflowId,
-          2,
-          admissionKey,
-        ),
-        admitDraftTestRun(
-          postgres,
-          targetScope,
-          draft.workflowId,
-          2,
-          admissionKey,
-        ),
+      await admissionRequest()
+        .set('Idempotency-Key', admissionKey)
+        .send({ expectedRevision: 2 })
+        .expect(403);
+      await validAdmissionRequest(workspace, cookie)
+        .send({ expectedRevision: 2 })
+        .expect(403);
+      await admissionRequest()
+        .set('Origin', origin)
+        .send({ expectedRevision: 2 })
+        .expect(400);
+      await admissionRequest()
+        .set('Origin', origin)
+        .set('Idempotency-Key', [admissionKey, 'other-key'])
+        .send({ expectedRevision: 2 })
+        .expect(400);
+      await validAdmissionRequest().send({ expectedRevision: 0 }).expect(400);
+      const [admission, replay] = await Promise.all([
+        validAdmissionRequest()
+          .send({ expectedRevision: 2 })
+          .expect('Cache-Control', 'no-store')
+          .expect(201),
+        validAdmissionRequest().send({ expectedRevision: 2 }).expect(201),
       ]);
-      assert.deepEqual(replay, run);
+      const run = await admitDraftTestRun(
+        postgres,
+        targetScope,
+        draft.workflowId,
+        2,
+        admissionKey,
+      );
+      assert.deepEqual(admission.body, {
+        runId: run.runId,
+        sourceDraftRevision: 2,
+      });
+      assert.deepEqual(replay.body, admission.body);
+      await validAdmissionRequest().send({ expectedRevision: 1 }).expect(409);
       await assert.rejects(
         admitDraftTestRun(
           postgres,
@@ -1437,6 +1467,14 @@ test(
         diagnostics: incompleteSave.body.diagnostics,
       });
       await validation(siblingWorkspace, demotedCookie).expect(404);
+      await validAdmissionRequest(siblingWorkspace, demotedCookie)
+        .send({ expectedRevision: 3 })
+        .expect(404);
+      await admissionRequest(workspace, demotedCookie)
+        .set('Origin', origin)
+        .set('Idempotency-Key', 'invalid-draft-fixture')
+        .send({ expectedRevision: 3 })
+        .expect(422);
       const editorScope = { ...targetScope, userId: demotedUser };
       await assert.rejects(captureSnapshot(editorScope, 3), { status: 422 });
       await assert.rejects(

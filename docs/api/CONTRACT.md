@@ -94,6 +94,12 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 `GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/versions` requires the same grant and returns `items` and `nextCursor`. Each summary contains `workflowId`, `versionId`, `number`, `sourceDraftRevision`, and `publishedAt`. Results are ordered by descending version number. The default limit is 25, with a range of 1 to 100. Pass `nextCursor` as `cursor` to request older versions. A workflow without matching versions returns an empty page. A missing or out-of-scope workflow returns 404.
 
+## Draft-test admission
+
+`POST /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs` requires an active workspace editor session and the trusted browser origin. Send a positive integer `expectedRevision` and one `Idempotency-Key` header of 1 to 128 printable ASCII characters excluding spaces. The route returns 201 with `runId` and `sourceDraftRevision`, and disables caching. An authorized retry with the same key and revision returns the original response.
+
+Invalid requests return 400, an out-of-scope or missing workflow returns 404, a stale revision or key reuse for a different revision returns 409, and a draft that fails validation returns 422. Admission persists a private snapshot and its run record. Execution and run status are planned.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

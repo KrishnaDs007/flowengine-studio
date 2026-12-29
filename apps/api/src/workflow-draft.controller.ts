@@ -21,7 +21,8 @@ import {
 } from '@nestjs/common';
 import { IsInt, IsObject, IsString, Matches, Max, Min } from 'class-validator';
 import { DatabaseError } from 'pg';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { admitDraftTestRun } from './draft-test-admission';
 import { PostgresService } from './postgres.service';
 import {
   hasWorkflowGraphArrays,
@@ -242,6 +243,32 @@ export class WorkflowDraftController {
       throw new NotFoundException();
     }
     return version;
+  }
+
+  @Post(':workflowId/draft-test-runs')
+  @RequireWorkspacePermission('test-draft')
+  @Header('Cache-Control', 'no-store')
+  async admitDraftTest(
+    @Req() request: WorkspaceRequest & Pick<IncomingMessage, 'headersDistinct'>,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Body() input: ExpectedDraftRevision,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const keys = request.headersDistinct['idempotency-key'];
+    if (keys?.length !== 1) {
+      throw new BadRequestException();
+    }
+    const { runId, sourceDraftRevision } = await admitDraftTestRun(
+      this.postgres,
+      scope,
+      workflowId,
+      input.expectedRevision,
+      keys[0],
+    );
+    return { runId, sourceDraftRevision };
   }
 
   @Post(':workflowId/versions')

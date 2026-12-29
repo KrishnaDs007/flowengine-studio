@@ -574,6 +574,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test admission idempotency
 
+**Status** · Committed and pushed in 44f6272
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52519710645) applied the idempotency migration and passed concurrent retries and revision conflicts.
+
+## Phase 3 · Draft-test admission API
+
 **Status** · Ready for review
 
-Added requester-scoped admission keys, replay of completed admissions, and conflicts for changed revisions. The public API, dispatch, and hosted verification are pending.
+Added editor-only draft-test admission with an expected revision and idempotency key. Dispatch and hosted verification are pending.
