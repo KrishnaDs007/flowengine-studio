@@ -61,7 +61,9 @@ Audit reads return events only from the workspace in the URL, even when the call
 
 ## Workflow drafts
 
-These routes require an active session and the workspace editor role. Creation and saves require the trusted browser origin. Successful responses disable caching. A missing draft or a draft outside the requested workspace returns 404.
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows` requires an active session and an editor or operator grant in that workspace. It returns `items` and `nextCursor`. Each summary includes `workflowId`, `name`, `revision`, and `createdAt`. The default limit is 25 and the accepted range is 1 to 100. Pass `nextCursor` as `cursor` to continue newest-first by creation time and workflow ID. The response disables caching.
+
+Creating, reading, and saving a draft require an active session and the workspace editor role. Creation and saves require the trusted browser origin. Successful responses disable caching. A missing draft or a draft outside the requested workspace returns 404.
 
 | Method and path | Input and success |
 | --- | --- |
@@ -90,7 +92,6 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 | Method and path | Input and success |
 | --- | --- |
-| GET /api/v1/workspaces/{workspaceId}/workflows | Cursor and limit. 200 with items and nextCursor. |
 | POST /api/v1/workspaces/{workspaceId}/workflows/{id}/runs | Source is published version ID or draft revision, plus input and Idempotency-Key. 202 with run ID and status URL. |
 | POST /api/v1/webhooks/{triggerId} | Signed raw body and delivery identity. 202 with accepted run ID. |
 | GET /api/v1/workspaces/{workspaceId}/runs | Filters for workflow and state, cursor and limit. 200 with summaries. |

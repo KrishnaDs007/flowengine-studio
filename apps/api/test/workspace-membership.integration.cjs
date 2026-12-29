@@ -279,6 +279,47 @@ test(
         graph: { nodes: [], edges: [] },
       };
       assert.deepEqual(createdWorkflow.body, draft);
+      const workflowList = (
+        org = organization,
+        ws = workspace,
+        sessionCookie = targetCookie,
+      ) =>
+        request(app.getHttpServer())
+          .get(workflowPath(org, ws))
+          .set('Cookie', sessionCookie);
+      const secondWorkflow = await createWorkflow()
+        .set('Origin', origin)
+        .send({ name: 'Other report' })
+        .expect(201);
+      await database.query(
+        "UPDATE workflows SET created_at = '2026-01-01T00:00:00Z' WHERE organization_id = $1 AND workspace_id = $2",
+        [organization, workspace],
+      );
+      await workflowList(organization, workspace, cookie).expect(403);
+      await workflowList().query({ cursor: 'invalid' }).expect(400);
+      const firstWorkflowPage = await workflowList()
+        .query({ limit: 1 })
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      assert.ok(firstWorkflowPage.body.nextCursor);
+      const secondWorkflowPage = await workflowList()
+        .query({ cursor: firstWorkflowPage.body.nextCursor })
+        .expect(200);
+      assert.equal(secondWorkflowPage.body.nextCursor, null);
+      const listedWorkflows = [
+        ...firstWorkflowPage.body.items,
+        ...secondWorkflowPage.body.items,
+      ];
+      assert.deepEqual(
+        listedWorkflows.map(({ workflowId }) => workflowId),
+        [draft.workflowId, secondWorkflow.body.workflowId].sort().reverse(),
+      );
+      assert.ok(
+        listedWorkflows.every(
+          ({ revision, createdAt }) =>
+            revision === 1 && createdAt === '2026-01-01T00:00:00.000000Z',
+        ),
+      );
       const readDraft = (org, ws, workflowId, sessionCookie) =>
         request(app.getHttpServer())
           .get(`${workflowPath(org, ws)}/${workflowId}/draft`)
@@ -384,7 +425,7 @@ test(
         .expect('Cache-Control', 'no-store')
         .expect(200, {
           ...visible.body.items[0],
-          permissions: ['edit-draft', 'test-draft'],
+          permissions: ['read-workflows', 'edit-draft', 'test-draft'],
         });
       const adminDetails = await details(workspace, cookie).expect(200);
       assert.deepEqual(adminDetails.body.permissions, [
@@ -548,6 +589,7 @@ test(
       );
       const updatedDetails = await details(workspace).expect(200);
       assert.equal(updatedDetails.body.role, 'operator');
+      await workflowList().expect(200);
       const publishDraft = (
         org = organization,
         ws = workspace,
@@ -662,6 +704,7 @@ test(
         await database.query('ROLLBACK');
       }
       assert.deepEqual(updatedDetails.body.permissions, [
+        'read-workflows',
         'publish-workflow',
         'read-runs',
         'cancel-run',
@@ -1052,6 +1095,10 @@ test(
         .set('Origin', origin)
         .send({ expectedRevision: 2, graph: draft.graph })
         .expect(404);
+      await workflowList(organization, siblingWorkspace, demotedCookie).expect(
+        200,
+        { items: [], nextCursor: null },
+      );
       await readDraft(
         organization,
         workspace,

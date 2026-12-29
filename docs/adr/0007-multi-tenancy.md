@@ -10,6 +10,8 @@ The Phase 2 schema gives each user at most one membership per organization and o
 
 The initial application permission policy follows the product requirements. Admins manage memberships and credentials and read audit metadata. Editors edit and test drafts. Operators publish workflows, read runs and cancel runs. Each action requires its explicit role and a grant for the same organization, workspace and authenticated user. Roles have no implicit hierarchy. The API's PostgreSQL provider queries the grant using all three identifiers. A NestJS guard enforces this policy on decorated handlers after session authentication. Stream enforcement is planned.
 
+Editors and operators can list workflow summaries within their current workspace grant.
+
 ## Trade-offs and consequences
 
 Workspace details expose the caller's effective action names from the same role policy used by the API guard. The API checks the current grant again when handling a protected action.

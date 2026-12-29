@@ -62,6 +62,7 @@ model Workflow {
   versions       WorkflowVersion[]
 
   @@unique([organizationId, workspaceId, id], map: "workflows_scope_id_key")
+  @@index([organizationId, workspaceId, createdAt(sort: Desc), id(sort: Desc)], map: "workflows_scope_created_id_idx")
   @@map("workflows")
 }
 

@@ -3,15 +3,18 @@ import {
   Body,
   ConflictException,
   Controller,
+  DefaultValuePipe,
   ForbiddenException,
   Get,
   Header,
   NotFoundException,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   PayloadTooLargeException,
   Post,
   Put,
+  Query,
   Req,
   Res,
   UnprocessableEntityException,
@@ -26,6 +29,7 @@ import {
 } from './workflow-graph-limits';
 import { validateWorkflowDraftGraph } from './workflow-graph-validation';
 import { WorkspaceAuditWriter } from './workspace-audit-writer';
+import { makeWorkspacePage, readWorkspacePage } from './workspace-pagination';
 import {
   authorizedWorkspace,
   RequireWorkspacePermission,
@@ -56,6 +60,31 @@ export class WorkflowDraftController {
     private readonly postgres: PostgresService,
     private readonly audit: WorkspaceAuditWriter,
   ) {}
+
+  @Get()
+  @RequireWorkspacePermission('read-workflows')
+  @Header('Cache-Control', 'no-store')
+  async list(
+    @Req() request: WorkspaceRequest,
+    @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
+    @Query('cursor') cursor?: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const page = readWorkspacePage(limit, cursor);
+    const workflows = await this.postgres.listWorkflows(
+      scope,
+      page.cursor,
+      page.fetchLimit,
+    );
+    return makeWorkspacePage(
+      workflows,
+      limit,
+      (workflow) => workflow.workflowId,
+    );
+  }
 
   @Post()
   @RequireWorkspacePermission('edit-draft')

@@ -526,6 +526,12 @@ Added operator-only publishing with atomic version and audit persistence. The de
 
 ## Phase 3 · Workflow graph limits
 
+**Status** · Committed and pushed in d218d7b
+
+Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52511654154) passed the live limit assertions.
+
+## Phase 3 · Workspace workflow listing
+
 **Status** · Ready for review
 
-Added limits of 64 KiB of serialized UTF-8 graph JSON, 100 nodes, and 500 edges to draft saves and publishing. Hosted verification is pending.
+Added tenant-scoped workflow summaries for editors and operators, with newest-first keyset pagination. Hosted verification is pending.
