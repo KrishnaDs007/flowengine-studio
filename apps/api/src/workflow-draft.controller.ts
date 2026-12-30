@@ -261,7 +261,7 @@ export class WorkflowDraftController {
     if (!run) {
       throw new NotFoundException();
     }
-    return { ...run, status: 'admitted' };
+    return run;
   }
 
   @Post(':workflowId/draft-test-runs')

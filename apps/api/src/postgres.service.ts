@@ -22,6 +22,10 @@ type WorkflowDraft = {
   graph: Record<string, unknown>;
 };
 
+type DraftTestTransition =
+  | { status: 'running' | 'succeeded' }
+  | { status: 'failed'; failureCode: string };
+
 type WorkflowVersionSummary = {
   versionId: string;
   workflowId: string;
@@ -96,10 +100,17 @@ export class PostgresService implements OnModuleDestroy {
       workflowId: string;
       sourceDraftRevision: number;
       admittedAt: string;
+      status: 'admitted' | DraftTestTransition['status'];
+      startedAt: string | null;
+      finishedAt: string | null;
+      failureCode: string | null;
     }>(
       `SELECT run.id AS "runId", run.workflow_id AS "workflowId",
               snapshot.source_draft_revision AS "sourceDraftRevision",
-              to_char(run.admitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "admittedAt"
+              to_char(run.admitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "admittedAt",
+              run.status, run.failure_code AS "failureCode",
+              to_char(run.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "startedAt",
+              to_char(run.finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "finishedAt"
        FROM workflow_draft_test_runs AS run
        JOIN workflow_draft_snapshots AS snapshot
          ON (run.organization_id, run.workspace_id, run.workflow_id, run.snapshot_id) =
@@ -115,6 +126,34 @@ export class PostgresService implements OnModuleDestroy {
       ],
     );
     return rows[0] ?? null;
+  }
+
+  async transitionDraftTestRun(
+    scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
+    workflowId: string,
+    runId: string,
+    transition: DraftTestTransition,
+  ): Promise<boolean> {
+    const starting = transition.status === 'running';
+    const { rowCount } = await this.getPool().query(
+      `UPDATE workflow_draft_test_runs
+       SET status = $5::workflow_draft_test_status,
+           started_at = CASE WHEN $5 = 'running' THEN clock_timestamp() ELSE started_at END,
+           finished_at = CASE WHEN $5 = 'running' THEN NULL ELSE clock_timestamp() END,
+           failure_code = $6
+       WHERE organization_id = $1 AND workspace_id = $2 AND workflow_id = $3 AND id = $4
+         AND status = $7::workflow_draft_test_status`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        runId,
+        transition.status,
+        transition.status === 'failed' ? transition.failureCode : null,
+        starting ? 'admitted' : 'running',
+      ],
+    );
+    return rowCount === 1;
   }
 
   async listWorkflows(

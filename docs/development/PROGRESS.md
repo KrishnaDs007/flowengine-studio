@@ -586,6 +586,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test run status
 
+**Status** · Committed and pushed in 8ccf8f3
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52521775748) passed live status, requester isolation, and access revocation.
+
+## Draft-test execution status transitions
+
 **Status** · Ready for review
 
-Added requester-only reads of draft-test admission status. Dispatch, execution transitions, and hosted verification are pending.
+Added persisted admitted, running, succeeded, and failed states with scoped atomic transitions. Dispatch and hosted verification are pending.
