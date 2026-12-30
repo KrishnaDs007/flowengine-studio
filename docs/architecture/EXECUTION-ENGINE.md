@@ -2,6 +2,8 @@
 
 ## Admission and scheduling
 
+Draft-test admission records a pending dispatch in PostgreSQL in the same transaction as the run and snapshot. Each run has one outbox row. The migration backfills admitted runs. The Redis relay, delivery recovery, and worker execution are planned.
+
 Validate DAG, exactly one trigger per MVP graph, compatible typed ports, supported node contract versions, bounded payloads and node count, and reachable nodes on publish or draft test. Resolve the current published version at trigger admission. The scheduler persists each occurrence with a unique trigger and UTC instant. Webhooks dedupe provider delivery IDs. Manual requests use a scoped idempotency key and request fingerprint. Persist run, step records and dispatch intent together. Return the run ID after commit.
 
 Queue messages contain a step ID and dispatch generation. The outbox relay leases due rows, publishes with a deterministic job ID per generation, then marks dispatched. A crash between publish and acknowledgment can produce duplicates. A DB reconciler reissues stale ready work with a new dispatch generation even if Redis lost an acknowledged job. PostgreSQL availability timestamps drive retry and delay wakeups.

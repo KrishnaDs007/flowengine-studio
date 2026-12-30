@@ -472,6 +472,14 @@ test(
             throw new Error('Run admission failed');
           }),
       };
+      const dispatchRecords = () =>
+        database.query(
+          `SELECT dispatch.run_id, dispatch.dispatched_at
+           FROM workflow_draft_test_dispatches AS dispatch
+           JOIN workflow_draft_test_runs AS run ON run.id = dispatch.run_id
+           WHERE run.organization_id = $1 AND run.workspace_id = $2 AND run.workflow_id = $3`,
+          [organization, workspace, draft.workflowId],
+        );
       const admissionKey = 'draft-test-fixture';
       const admissionRequest = (ws = workspace, sessionCookie = targetCookie) =>
         request(app.getHttpServer())
@@ -494,6 +502,7 @@ test(
         /Run admission failed/,
       );
       assert.deepEqual((await runRecords()).rows, []);
+      assert.deepEqual((await dispatchRecords()).rows, []);
       assert.deepEqual((await snapshots()).rows, expectedSnapshots);
       await admissionRequest()
         .set('Idempotency-Key', admissionKey)
@@ -630,6 +639,9 @@ test(
       assert.equal(run.sourceDraftRevision, 2);
       assert.deepEqual((await runRecords()).rows, [
         { id: run.runId, snapshot_id: run.snapshotId, requested_by_id: target },
+      ]);
+      assert.deepEqual((await dispatchRecords()).rows, [
+        { run_id: run.runId, dispatched_at: null },
       ]);
       expectedSnapshots.push({ id: run.snapshotId, graph: savedDraft.graph });
       const transitionRun = (runId, next, scope = targetScope) =>

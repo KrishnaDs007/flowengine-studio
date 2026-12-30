@@ -168,6 +168,15 @@ BEGIN
     VALUES (first_org, first_workspace, workflow, snapshot_id, requester_id)
     RETURNING id INTO draft_run_id;
 
+    IF NOT EXISTS (
+        SELECT 1 FROM workflow_draft_test_dispatches AS dispatch
+        JOIN workflow_draft_test_runs AS run ON run.id = dispatch.run_id
+        WHERE dispatch.run_id = draft_run_id AND dispatch.created_at = run.admitted_at
+          AND dispatch.dispatched_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Expected draft-test admission to record a pending dispatch';
+    END IF;
+
     BEGIN
         UPDATE workflow_draft_test_runs
         SET status = 'succeeded', started_at = CURRENT_TIMESTAMP, finished_at = CURRENT_TIMESTAMP

@@ -592,6 +592,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Draft-test execution status transitions
 
+**Status** · Committed and pushed in a4f83a0
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52755278586) applied the lifecycle migration and passed competing starts, terminal-state, and workspace isolation tests.
+
+## Draft-test dispatch outbox
+
 **Status** · Ready for review
 
-Added persisted admitted, running, succeeded, and failed states with scoped atomic transitions. Dispatch and hosted verification are pending.
+Added one durable dispatch intent per admitted run. The migration backfills existing admitted runs. Each new run and its outbox row commit in the same transaction. The Redis relay and hosted verification are pending.
