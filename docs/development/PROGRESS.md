@@ -598,6 +598,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Draft-test dispatch outbox
 
+**Status** · Committed and pushed in db19b5f
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52755972590) applied the outbox migration and passed live rollback and retry assertions.
+
+## Draft-test Redis relay
+
 **Status** · Ready for review
 
-Added one durable dispatch intent per admitted run. The migration backfills existing admitted runs. Each new run and its outbox row commit in the same transaction. The Redis relay and hosted verification are pending.
+Added a bounded relay command, expiring leases, and stable job IDs on a dedicated Redis queue. Worker execution and hosted verification are pending.

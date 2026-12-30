@@ -138,6 +138,8 @@ model WorkflowDraftTestDispatch {
   runId        String               @id @map("run_id") @db.Uuid
   createdAt    DateTime             @map("created_at") @db.Timestamptz(3)
   dispatchedAt DateTime?            @map("dispatched_at") @db.Timestamptz(3)
+  leaseToken   String?              @map("lease_token") @db.Uuid
+  leaseUntil   DateTime?            @map("lease_until") @db.Timestamptz(3)
   run          WorkflowDraftTestRun @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "workflow_draft_test_dispatches_run_fkey")
 
   @@index([dispatchedAt, createdAt, runId], map: "workflow_draft_test_dispatches_pending_idx")
