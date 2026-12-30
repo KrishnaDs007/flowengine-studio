@@ -68,7 +68,7 @@ pnpm --filter '@flowengine/worker' run start
 
 After the worker reports that it is ready, run `pnpm --filter '@flowengine/worker' run queue:smoke` in a second terminal. It enqueues a BullMQ job and waits for completion. Use Ctrl+C to stop the worker.
 
-With PostgreSQL and Redis running and migrations applied, run `pnpm --filter '@flowengine/worker' run queue:relay-draft-tests` to transfer up to 25 pending draft-test runs to the dedicated Redis queue. Repeat the command to drain additional batches or retry expired leases. Draft-test job consumption is planned.
+With PostgreSQL and Redis running and migrations applied, run `pnpm --filter '@flowengine/worker' run queue:relay-draft-tests` to transfer up to 25 pending draft-test runs to the dedicated Redis queue. Repeat the command to drain additional batches or retry expired leases. Run `pnpm --filter '@flowengine/worker' run queue:consume-draft-tests` in a separate terminal to process those jobs. Use Ctrl+C to stop the consumer after its active jobs settle.
 
 ## Run local checks
 

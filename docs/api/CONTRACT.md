@@ -100,7 +100,7 @@ The initial node types are `trigger.manual` and `output.result`, both with numer
 
 Invalid requests return 400, an out-of-scope or missing workflow returns 404, a stale revision or key reuse for a different revision returns 409, and a draft that fails validation returns 422. Admission persists a private snapshot and its run record.
 
-`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs/{runId}` returns 200 with `runId`, `workflowId`, `sourceDraftRevision`, `admittedAt`, `status`, `startedAt`, `finishedAt`, and `failureCode`. Timestamps are UTC. Start and finish times are null until the corresponding transition, and the failure code is null unless the run failed. The status is `admitted`, `running`, `succeeded`, or `failed`. Worker dispatch is planned.
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs/{runId}` returns 200 with `runId`, `workflowId`, `sourceDraftRevision`, `admittedAt`, `status`, `startedAt`, `finishedAt`, and `failureCode`. Timestamps are UTC. Start and finish times are null until the corresponding transition, and the failure code is null unless the run failed. The status is `admitted`, `running`, `succeeded`, or `failed`. The worker evaluates the initial manual-trigger and result-output contracts and records terminal status.
 
 The route requires the requesting user's active session and current workspace editor grant, and disables caching. Invalid IDs return 400. A missing run, a run belonging to a different requester, or a run outside the requested workflow scope returns 404.
 

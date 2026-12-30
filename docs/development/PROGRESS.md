@@ -604,6 +604,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Draft-test Redis relay
 
+**Status** · Committed and pushed in 7340208
+
+[Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52794383872) applied the lease migration and passed live PostgreSQL and Redis retry and deduplication tests.
+
+## Draft-test worker consumption
+
 **Status** · Ready for review
 
-Added a bounded relay command, expiring leases, and stable job IDs on a dedicated Redis queue. Worker execution and hosted verification are pending.
+Added a dedicated draft-test consumer with atomic claims, basic graph execution, and terminal status persistence. Hosted verification is pending.

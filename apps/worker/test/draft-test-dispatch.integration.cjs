@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { test } = require('node:test');
-const { Queue } = require('bullmq');
+const { Queue, QueueEvents, Worker } = require('bullmq');
 const { Pool } = require('pg');
 const {
   draftTestJobName,
@@ -9,19 +9,23 @@ const {
   relayDraftTestBatch,
 } = require('../dist/draft-test-dispatch.js');
 const { getRedisConnection } = require('../dist/queue.js');
+const { consumeDraftTestJob } = require('../dist/draft-test-consumer.js');
 
-test('relays admitted draft tests once and retries unacknowledged deliveries', async () => {
+test('relays and consumes draft tests while deduplicating unacknowledged deliveries', async () => {
   const database = new Pool({ connectionString: process.env.DATABASE_URL });
-  const queue = new Queue(draftTestQueueName, {
+  const queueOptions = {
     connection: {
       ...getRedisConnection(),
       connectTimeout: 5_000,
       retryStrategy: () => null,
     },
     prefix: `relay-test-${randomUUID()}`,
-  });
+  };
+  const queue = new Queue(draftTestQueueName, queueOptions);
   queue.on('error', () => {});
   let fixture;
+  let worker;
+  let events;
   try {
     await queue.waitUntilReady();
     const { rows } = await database.query(
@@ -36,13 +40,47 @@ test('relays admitted draft tests once and retries unacknowledged deliveries', a
        ), snapshot AS (
          INSERT INTO workflow_draft_snapshots
            (organization_id, workspace_id, workflow_id, source_draft_revision, graph)
-         SELECT organization_id, workspace_id, id, 1, '{"nodes":[],"edges":[]}' FROM workflow
+         SELECT organization_id, workspace_id, id, 1, $1::jsonb FROM workflow
          RETURNING id, organization_id, workspace_id, workflow_id
        )
        INSERT INTO workflow_draft_test_runs
          (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
        SELECT organization_id, workspace_id, workflow_id, snapshot.id, actor.id FROM snapshot CROSS JOIN actor
        RETURNING id, organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id`,
+      [
+        JSON.stringify({
+          nodes: [
+            {
+              id: 'start',
+              type: 'trigger.manual',
+              contractVersion: 1,
+              config: {},
+            },
+            {
+              id: 'end',
+              type: 'output.result',
+              contractVersion: 1,
+              config: {},
+            },
+          ],
+          edges: [
+            {
+              id: 'data',
+              sourceNodeId: 'start',
+              sourcePortId: 'payload',
+              targetNodeId: 'end',
+              targetPortId: 'value',
+            },
+            {
+              id: 'label',
+              sourceNodeId: 'start',
+              sourcePortId: 'requestId',
+              targetNodeId: 'end',
+              targetPortId: 'label',
+            },
+          ],
+        }),
+      ],
     );
     fixture = rows[0];
     const { id } = fixture;
@@ -96,16 +134,79 @@ test('relays admitted draft tests once and retries unacknowledged deliveries', a
       dispatched: 0,
       failed: 0,
     });
+    events = new QueueEvents(draftTestQueueName, queueOptions);
+    events.on('error', () => {});
+    await events.waitUntilReady();
+    worker = new Worker(
+      draftTestQueueName,
+      (job) => consumeDraftTestJob(database, job),
+      queueOptions,
+    );
+    worker.on('error', () => {});
+    assert.deepEqual(await job.waitUntilFinished(events, 10_000), {
+      status: 'succeeded',
+      outputs: [{ nodeId: 'end', value: null, label: id }],
+    });
+    assert.deepEqual(await consumeDraftTestJob(database, job), {
+      status: 'skipped',
+    });
+    const {
+      rows: [run],
+    } = await database.query(
+      'SELECT status, started_at, finished_at, failure_code FROM workflow_draft_test_runs WHERE id = $1',
+      [id],
+    );
+    assert.equal(run.status, 'succeeded');
+    assert.ok(run.started_at);
+    assert.ok(run.finished_at >= run.started_at);
+    assert.equal(run.failure_code, null);
+
+    const {
+      rows: [invalid],
+    } = await database.query(
+      `WITH snapshot AS (
+         INSERT INTO workflow_draft_snapshots
+           (organization_id, workspace_id, workflow_id, source_draft_revision, graph)
+         VALUES ($1, $2, $3, 1, '{"nodes":[],"edges":[]}')
+         RETURNING id, organization_id, workspace_id, workflow_id
+       )
+       INSERT INTO workflow_draft_test_runs
+         (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
+       SELECT organization_id, workspace_id, workflow_id, id, $4 FROM snapshot RETURNING id`,
+      [
+        fixture.organization_id,
+        fixture.workspace_id,
+        fixture.workflow_id,
+        fixture.requested_by_id,
+      ],
+    );
+    assert.deepEqual(
+      await consumeDraftTestJob(database, {
+        name: draftTestJobName,
+        data: { runId: invalid.id },
+      }),
+      { status: 'failed', failureCode: 'INVALID_DRAFT_SNAPSHOT' },
+    );
+    assert.deepEqual(
+      (
+        await database.query(
+          'SELECT status, failure_code FROM workflow_draft_test_runs WHERE id = $1',
+          [invalid.id],
+        )
+      ).rows,
+      [{ status: 'failed', failure_code: 'INVALID_DRAFT_SNAPSHOT' }],
+    );
   } finally {
     try {
+      await Promise.all([worker?.close(), events?.close()]);
       if (fixture) {
         await database.query(
-          'DELETE FROM workflow_draft_test_runs WHERE id = $1',
-          [fixture.id],
+          'DELETE FROM workflow_draft_test_runs WHERE workflow_id = $1',
+          [fixture.workflow_id],
         );
         await database.query(
-          'DELETE FROM workflow_draft_snapshots WHERE id = $1',
-          [fixture.snapshot_id],
+          'DELETE FROM workflow_draft_snapshots WHERE workflow_id = $1',
+          [fixture.workflow_id],
         );
         await database.query('DELETE FROM workflows WHERE id = $1', [
           fixture.workflow_id,

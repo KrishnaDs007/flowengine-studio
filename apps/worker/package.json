@@ -6,6 +6,7 @@
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "queue:smoke": "node --env-file-if-exists=../../.env dist/enqueue-smoke.js",
     "queue:relay-draft-tests": "node --env-file-if-exists=../../.env dist/relay-draft-tests.js",
+    "queue:consume-draft-tests": "node --env-file-if-exists=../../.env dist/consume-draft-tests.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

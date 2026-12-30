@@ -33,7 +33,11 @@ export async function relayDraftTestBatch(
       await queue.add(
         draftTestJobName,
         { runId },
-        { jobId: `draft-test-${runId}` },
+        {
+          jobId: `draft-test-${runId}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 1_000 },
+        },
       );
       const { rowCount } = await database.query(
         `UPDATE workflow_draft_test_dispatches
