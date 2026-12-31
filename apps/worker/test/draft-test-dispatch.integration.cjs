@@ -6,6 +6,7 @@ const { Pool } = require('pg');
 const {
   draftTestJobName,
   draftTestQueueName,
+  recoverDraftTestBatch,
   relayDraftTestBatch,
 } = require('../dist/draft-test-dispatch.js');
 const { getRedisConnection } = require('../dist/queue.js');
@@ -124,12 +125,46 @@ test('relays and consumes draft tests while deduplicating unacknowledged deliver
     );
     assert.ok(results.every((result) => result.failed === 0));
     assert.equal(await queue.getWaitingCount(), 1);
-    const job = await queue.getJob(jobId);
+    let job = await queue.getJob(jobId);
     assert.equal(job.name, draftTestJobName);
     assert.deepEqual(job.data, { runId: id });
     const delivered = await state();
     assert.ok(delivered.dispatched_at);
     assert.equal(delivered.lease_token, null);
+    const makeRecoveryDue = () =>
+      database.query(
+        "UPDATE workflow_draft_test_dispatches SET recovery_checked_at = clock_timestamp() - interval '2 minutes' WHERE run_id = $1",
+        [id],
+      );
+    assert.deepEqual(await recoverDraftTestBatch(database, queue), {
+      recovered: 0,
+      failed: 0,
+    });
+    await makeRecoveryDue();
+    assert.deepEqual(await recoverDraftTestBatch(database, queue), {
+      recovered: 0,
+      failed: 0,
+    });
+    assert.equal(await queue.getWaitingCount(), 1);
+    await job.remove();
+    assert.deepEqual(await recoverDraftTestBatch(database, queue), {
+      recovered: 0,
+      failed: 0,
+    });
+    await makeRecoveryDue();
+    const recoveries = await Promise.all([
+      recoverDraftTestBatch(database, queue),
+      recoverDraftTestBatch(database, queue),
+    ]);
+    assert.equal(
+      recoveries.reduce((sum, result) => sum + result.recovered, 0),
+      1,
+    );
+    assert.ok(recoveries.every((result) => result.failed === 0));
+    assert.equal(await queue.getWaitingCount(), 1);
+    job = await queue.getJob(jobId);
+    assert.deepEqual(job.data, { runId: id });
+    assert.deepEqual(await state(), delivered);
     assert.deepEqual(await relayDraftTestBatch(database, queue), {
       dispatched: 0,
       failed: 0,
@@ -160,6 +195,13 @@ test('relays and consumes draft tests while deduplicating unacknowledged deliver
     assert.ok(run.started_at);
     assert.ok(run.finished_at >= run.started_at);
     assert.equal(run.failure_code, null);
+    await job.remove();
+    await makeRecoveryDue();
+    assert.deepEqual(await recoverDraftTestBatch(database, queue), {
+      recovered: 0,
+      failed: 0,
+    });
+    assert.equal(await queue.getWaitingCount(), 0);
 
     const {
       rows: [invalid],

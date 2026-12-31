@@ -1,6 +1,10 @@
 import { Queue } from 'bullmq';
 import { Pool } from 'pg';
-import { draftTestQueueName, relayDraftTestBatch } from './draft-test-dispatch';
+import {
+  draftTestQueueName,
+  recoverDraftTestBatch,
+  relayDraftTestBatch,
+} from './draft-test-dispatch';
 import { getRedisConnection } from './queue';
 
 async function run(): Promise<void> {
@@ -24,9 +28,11 @@ async function run(): Promise<void> {
   });
   try {
     await queue.waitUntilReady();
-    const { dispatched, failed } = await relayDraftTestBatch(database, queue);
+    const dispatch = await relayDraftTestBatch(database, queue);
+    const recovery = await recoverDraftTestBatch(database, queue);
+    const failed = dispatch.failed + recovery.failed;
     console.log(
-      `Draft-test relay dispatched ${dispatched} job(s), with ${failed} failure(s).`,
+      `Draft-test relay dispatched ${dispatch.dispatched}, recovered ${recovery.recovered}, with ${failed} failure(s).`,
     );
     if (failed > 0) {
       process.exitCode = 1;
