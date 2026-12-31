@@ -128,6 +128,43 @@ export class PostgresService implements OnModuleDestroy {
     return rows[0] ?? null;
   }
 
+  async listDraftTestSteps(
+    scope: WorkspaceScope,
+    workflowId: string,
+    runId: string,
+  ) {
+    const { rows } = await this.getPool().query<{
+      item: {
+        position: number;
+        nodeId: string;
+        nodeType: string;
+        contractVersion: number;
+        completedAt: string;
+      } | null;
+    }>(
+      `SELECT CASE WHEN step.position IS NOT NULL THEN jsonb_build_object(
+         'position', step.position, 'nodeId', step.node_id, 'nodeType', step.node_type,
+         'contractVersion', step.contract_version, 'completedAt',
+         to_char(step.completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+       ) END AS item
+       FROM workflow_draft_test_runs AS run
+       LEFT JOIN workflow_draft_test_steps AS step ON step.run_id = run.id
+       WHERE run.organization_id = $1 AND run.workspace_id = $2 AND run.workflow_id = $3
+         AND run.id = $4 AND run.requested_by_id = $5
+       ORDER BY step.position`,
+      [
+        scope.organizationId,
+        scope.workspaceId,
+        workflowId,
+        runId,
+        scope.userId,
+      ],
+    );
+    return rows.length
+      ? rows.flatMap(({ item }) => (item ? [item] : []))
+      : null;
+  }
+
   async transitionDraftTestRun(
     scope: Pick<WorkspaceScope, 'organizationId' | 'workspaceId'>,
     workflowId: string,

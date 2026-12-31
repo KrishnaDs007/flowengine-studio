@@ -104,6 +104,8 @@ Invalid requests return 400, an out-of-scope or missing workflow returns 404, a 
 
 The route requires the requesting user's active session and current workspace editor grant, and disables caching. Invalid IDs return 400. A missing run, a run belonging to a different requester, or a run outside the requested workflow scope returns 404.
 
+`GET /api/v1/organizations/{organizationId}/workspaces/{workspaceId}/workflows/{workflowId}/draft-test-runs/{runId}/steps` uses the same access rules and returns `items` in execution order. Each completed step includes `position`, `nodeId`, `nodeType`, `contractVersion`, and UTC `completedAt`. An authorized run with no completed steps returns an empty list. Responses disable caching.
+
 ## Planned workflow and run routes
 
 | Method and path | Input and success |

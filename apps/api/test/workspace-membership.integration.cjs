@@ -551,6 +551,13 @@ test(
         request(app.getHttpServer())
           .get(statusPath(ws, workflowId, runId))
           .set('Cookie', sessionCookie);
+      const stepHistory = (ws = workspace, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(`${statusPath(ws, draft.workflowId, run.runId)}/steps`)
+          .set('Cookie', sessionCookie);
+      await stepHistory()
+        .expect('Cache-Control', 'no-store')
+        .expect(200, { items: [] });
       const admitted = await runStatus()
         .expect('Cache-Control', 'no-store')
         .expect(200);
@@ -686,6 +693,29 @@ test(
       assert.ok(succeeded.body.finishedAt >= running.body.startedAt);
       assert.equal(succeeded.body.startedAt, running.body.startedAt);
       assert.equal(succeeded.body.failureCode, null);
+      await database.query(
+        `INSERT INTO workflow_draft_test_steps (run_id, position, node_id, node_type, contract_version, completed_at)
+         VALUES ($1, 2, 'end', 'output.result', 1, $2), ($1, 1, 'start', 'trigger.manual', 1, $2)`,
+        [run.runId, succeeded.body.finishedAt],
+      );
+      await stepHistory().expect(200, {
+        items: [
+          {
+            position: 1,
+            nodeId: 'start',
+            nodeType: 'trigger.manual',
+            contractVersion: 1,
+            completedAt: succeeded.body.finishedAt,
+          },
+          {
+            position: 2,
+            nodeId: 'end',
+            nodeType: 'output.result',
+            contractVersion: 1,
+            completedAt: succeeded.body.finishedAt,
+          },
+        ],
+      });
       const failedRun = await admitDraftTestRun(
         postgres,
         targetScope,
@@ -1155,6 +1185,7 @@ test(
       );
       const revoked = await remove().expect(204);
       await runStatus().expect(404);
+      await stepHistory().expect(404);
       await history(organization, targetCookie).expect(404);
       await eventDetails(existingEvent.id, targetCookie).expect(404);
       await organizationWorkspaces(organization).expect(200, {
@@ -1611,6 +1642,8 @@ test(
         run.runId,
         otherEditorCookie,
       ).expect(404);
+      await stepHistory(workspace, otherEditorCookie).expect(404);
+      await stepHistory(siblingWorkspace, demotedCookie).expect(404);
       await validAdmissionRequest(siblingWorkspace, demotedCookie)
         .send({ expectedRevision: 3 })
         .expect(404);

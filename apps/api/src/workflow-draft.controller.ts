@@ -264,6 +264,29 @@ export class WorkflowDraftController {
     return run;
   }
 
+  @Get(':workflowId/draft-test-runs/:runId/steps')
+  @RequireWorkspacePermission('test-draft')
+  @Header('Cache-Control', 'no-store')
+  async listDraftTestSteps(
+    @Req() request: WorkspaceRequest,
+    @Param('workflowId', new ParseUUIDPipe()) workflowId: string,
+    @Param('runId', new ParseUUIDPipe()) runId: string,
+  ) {
+    const scope = request[authorizedWorkspace];
+    if (!scope) {
+      throw new ForbiddenException();
+    }
+    const items = await this.postgres.listDraftTestSteps(
+      scope,
+      workflowId,
+      runId,
+    );
+    if (!items) {
+      throw new NotFoundException();
+    }
+    return { items };
+  }
+
   @Post(':workflowId/draft-test-runs')
   @RequireWorkspacePermission('test-draft')
   @Header('Cache-Control', 'no-store')

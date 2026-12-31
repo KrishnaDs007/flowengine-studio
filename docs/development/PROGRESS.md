@@ -625,3 +625,9 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 **Status** · Ready for review
 
 Added completed step records that commit with a successful draft-test run. Attempts and output persistence are planned. Hosted verification is pending.
+
+## Draft-test step history
+
+**Status** · Ready for review
+
+Added an ordered read-only view of completed steps for the requesting editor. Hosted verification is pending.
