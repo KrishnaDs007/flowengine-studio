@@ -616,6 +616,12 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Draft-test Redis job recovery
 
+**Status** · Committed and pushed in 6de3141
+
+[Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52912123263) applied the recovery migration and passed lost-job recovery, deduplication, and terminal-run exclusion.
+
+## Durable draft-test steps
+
 **Status** · Ready for review
 
-Added bounded recovery checks for previously dispatched runs that remain admitted. The relay recreates missing Redis jobs with stable IDs and skips terminal runs. Hosted verification is pending.
+Added completed step records that commit with a successful draft-test run. Attempts and output persistence are planned. Hosted verification is pending.

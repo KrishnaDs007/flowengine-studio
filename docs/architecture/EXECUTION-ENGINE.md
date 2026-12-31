@@ -6,7 +6,9 @@ Draft-test admission records a pending dispatch in PostgreSQL in the same transa
 
 The draft-test consumer claims an admitted run, reads its scoped immutable snapshot, evaluates the supported contracts, and commits the terminal state in one short PostgreSQL transaction. The manual trigger supplies a null payload and the run ID as its draft-test correlation value. Result nodes expose connected values as the internal BullMQ result. Unsupported snapshots record `INVALID_DRAFT_SNAPSHOT`. Duplicate deliveries skip runs that have left the admitted state.
 
-Each relay invocation also checks up to 25 previously dispatched runs that are still admitted. Checks begin 60 seconds after dispatch and repeat at least 60 seconds apart as the relay runs. If Redis has lost a job, the relay recreates it using the same job ID. PostgreSQL retains the original dispatch timestamp and terminal runs are excluded. Durable step records and external calls are planned.
+Each relay invocation also checks up to 25 previously dispatched runs that are still admitted. Checks begin 60 seconds after dispatch and repeat at least 60 seconds apart as the relay runs. If Redis has lost a job, the relay recreates it using the same job ID. PostgreSQL retains the original dispatch timestamp and terminal runs are excluded.
+
+Successful draft tests commit one completed step record per executed node in the same transaction as the terminal state. Records carry execution order, node identity, contract version, and completion time. Invalid snapshots produce no completed steps. Step attempts, output persistence, and external calls are planned.
 
 Validate DAG, exactly one trigger per MVP graph, compatible typed ports, supported node contract versions, bounded payloads and node count, and reachable nodes on publish or draft test. Resolve the current published version at trigger admission. The scheduler persists each occurrence with a unique trigger and UTC instant. Webhooks dedupe provider delivery IDs. Manual requests use a scoped idempotency key and request fingerprint. Persist run, step records and dispatch intent together. Return the run ID after commit.
 

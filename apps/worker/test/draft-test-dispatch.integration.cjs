@@ -165,6 +165,41 @@ test('relays and consumes draft tests while deduplicating unacknowledged deliver
     job = await queue.getJob(jobId);
     assert.deepEqual(job.data, { runId: id });
     assert.deepEqual(await state(), delivered);
+    const steps = async (runId) =>
+      (
+        await database.query(
+          'SELECT position, node_id, node_type, contract_version, completed_at FROM workflow_draft_test_steps WHERE run_id = $1 ORDER BY position',
+          [runId],
+        )
+      ).rows;
+    const failBeforeCompletion = {
+      async connect() {
+        const client = await database.connect();
+        return {
+          query(sql, parameters) {
+            if (sql.startsWith('UPDATE workflow_draft_test_runs')) {
+              throw new Error('Completion interrupted');
+            }
+            return client.query(sql, parameters);
+          },
+          release: (discard) => client.release(discard),
+        };
+      },
+    };
+    await assert.rejects(
+      consumeDraftTestJob(failBeforeCompletion, job),
+      /Completion interrupted/,
+    );
+    assert.deepEqual(await steps(id), []);
+    assert.deepEqual(
+      (
+        await database.query(
+          'SELECT status FROM workflow_draft_test_runs WHERE id = $1',
+          [id],
+        )
+      ).rows,
+      [{ status: 'admitted' }],
+    );
     assert.deepEqual(await relayDraftTestBatch(database, queue), {
       dispatched: 0,
       failed: 0,
@@ -195,6 +230,30 @@ test('relays and consumes draft tests while deduplicating unacknowledged deliver
     assert.ok(run.started_at);
     assert.ok(run.finished_at >= run.started_at);
     assert.equal(run.failure_code, null);
+    const completedSteps = await steps(id);
+    assert.deepEqual(
+      completedSteps.map(({ completed_at, ...step }) => step),
+      [
+        {
+          position: 1,
+          node_id: 'start',
+          node_type: 'trigger.manual',
+          contract_version: 1,
+        },
+        {
+          position: 2,
+          node_id: 'end',
+          node_type: 'output.result',
+          contract_version: 1,
+        },
+      ],
+    );
+    assert.ok(
+      completedSteps.every(
+        ({ completed_at }) =>
+          completed_at >= run.started_at && completed_at <= run.finished_at,
+      ),
+    );
     await job.remove();
     await makeRecoveryDue();
     assert.deepEqual(await recoverDraftTestBatch(database, queue), {
@@ -238,6 +297,7 @@ test('relays and consumes draft tests while deduplicating unacknowledged deliver
       ).rows,
       [{ status: 'failed', failure_code: 'INVALID_DRAFT_SNAPSHOT' }],
     );
+    assert.deepEqual(await steps(invalid.id), []);
   } finally {
     try {
       await Promise.all([worker?.close(), events?.close()]);

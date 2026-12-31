@@ -3,12 +3,13 @@ import type { Pool } from 'pg';
 import { draftTestJobName } from './draft-test-dispatch';
 
 type DraftResult = { nodeId: string; value: null; label: string | null };
+type DraftEvaluation = { triggerId: string; outputs: DraftResult[] };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function evaluateDraft(graph: unknown, runId: string): DraftResult[] | null {
+function evaluateDraft(graph: unknown, runId: string): DraftEvaluation | null {
   if (
     !isRecord(graph) ||
     !Array.isArray(graph.nodes) ||
@@ -67,7 +68,9 @@ function evaluateDraft(graph: unknown, runId: string): DraftResult[] | null {
     }
     reached.add(result.nodeId);
   }
-  return reached.size === results.size ? [...results.values()] : null;
+  return reached.size === results.size
+    ? { triggerId, outputs: [...results.values()] }
+    : null;
 }
 
 export async function consumeDraftTestJob(
@@ -115,9 +118,24 @@ export async function consumeDraftTestJob(
       return { status: 'skipped' } as const;
     }
 
-    const outputs = evaluateDraft(claimed.graph, runId);
-    const status = outputs === null ? 'failed' : 'succeeded';
-    const failureCode = outputs === null ? 'INVALID_DRAFT_SNAPSHOT' : null;
+    const evaluation = evaluateDraft(claimed.graph, runId);
+    if (evaluation) {
+      const steps = [
+        { nodeId: evaluation.triggerId, nodeType: 'trigger.manual' },
+        ...evaluation.outputs.map(({ nodeId }) => ({
+          nodeId,
+          nodeType: 'output.result',
+        })),
+      ];
+      await client.query(
+        `INSERT INTO workflow_draft_test_steps (run_id, position, node_id, node_type, contract_version)
+         SELECT $1, step.position::integer, step.detail->>'nodeId', step.detail->>'nodeType', 1
+         FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS step(detail, position)`,
+        [runId, JSON.stringify(steps)],
+      );
+    }
+    const status = evaluation ? 'succeeded' : 'failed';
+    const failureCode = evaluation ? null : 'INVALID_DRAFT_SNAPSHOT';
     await client.query(
       `UPDATE workflow_draft_test_runs
        SET status = $5::workflow_draft_test_status, finished_at = clock_timestamp(), failure_code = $6
@@ -132,7 +150,9 @@ export async function consumeDraftTestJob(
       ],
     );
     await client.query('COMMIT');
-    return outputs === null ? { status, failureCode } : { status, outputs };
+    return evaluation
+      ? { status, outputs: evaluation.outputs }
+      : { status, failureCode };
   } catch (error) {
     try {
       await client.query('ROLLBACK');

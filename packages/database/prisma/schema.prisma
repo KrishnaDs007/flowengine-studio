@@ -127,11 +127,25 @@ model WorkflowDraftTestRun {
   snapshot       WorkflowDraftSnapshot      @relation(fields: [organizationId, workspaceId, workflowId, snapshotId], references: [organizationId, workspaceId, workflowId, id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_test_runs_snapshot_fkey")
   requestedBy    User                       @relation(fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "workflow_draft_test_runs_requested_by_fkey")
   dispatch       WorkflowDraftTestDispatch?
+  steps          WorkflowDraftTestStep[]
 
   @@unique([organizationId, workspaceId, workflowId, snapshotId], map: "workflow_draft_test_runs_scope_snapshot_key")
   @@unique([organizationId, workspaceId, workflowId, requestedById, idempotencyKey], map: "workflow_draft_test_runs_idempotency_key")
   @@index([requestedById], map: "workflow_draft_test_runs_requested_by_idx")
   @@map("workflow_draft_test_runs")
+}
+
+model WorkflowDraftTestStep {
+  runId           String               @map("run_id") @db.Uuid
+  position        Int
+  nodeId          String               @map("node_id")
+  nodeType        String               @map("node_type")
+  contractVersion Int                  @map("contract_version")
+  completedAt     DateTime             @default(dbgenerated("clock_timestamp()")) @map("completed_at") @db.Timestamptz(3)
+  run             WorkflowDraftTestRun @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "workflow_draft_test_steps_run_fkey")
+
+  @@id([runId, position])
+  @@map("workflow_draft_test_steps")
 }
 
 model WorkflowDraftTestDispatch {
