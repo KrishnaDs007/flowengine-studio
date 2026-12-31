@@ -39,6 +39,7 @@ DECLARE
     version_id uuid;
     snapshot_id uuid;
     requester_id uuid;
+    draft_run_id uuid;
     wrong_scope record;
 BEGIN
     INSERT INTO organizations (name) VALUES ('Draft tenant') RETURNING id INTO first_org;
@@ -164,7 +165,26 @@ BEGIN
 
     INSERT INTO users DEFAULT VALUES RETURNING id INTO requester_id;
     INSERT INTO workflow_draft_test_runs (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)
-    VALUES (first_org, first_workspace, workflow, snapshot_id, requester_id);
+    VALUES (first_org, first_workspace, workflow, snapshot_id, requester_id)
+    RETURNING id INTO draft_run_id;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM workflow_draft_test_dispatches AS dispatch
+        JOIN workflow_draft_test_runs AS run ON run.id = dispatch.run_id
+        WHERE dispatch.run_id = draft_run_id AND dispatch.created_at = run.admitted_at
+          AND dispatch.dispatched_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Expected draft-test admission to record a pending dispatch';
+    END IF;
+
+    BEGIN
+        UPDATE workflow_draft_test_runs
+        SET status = 'succeeded', started_at = CURRENT_TIMESTAMP, finished_at = CURRENT_TIMESTAMP
+        WHERE id = draft_run_id;
+        RAISE EXCEPTION 'Expected a run to reject skipping the running state';
+    EXCEPTION
+        WHEN SQLSTATE '55000' THEN NULL;
+    END;
 
     BEGIN
         INSERT INTO workflow_draft_test_runs (organization_id, workspace_id, workflow_id, snapshot_id, requested_by_id)

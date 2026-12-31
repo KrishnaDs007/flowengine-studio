@@ -3,6 +3,7 @@
 | Entity | Transitions |
 | --- | --- |
 | Workflow | Draft → published through immutable version creation. A draft can continue alongside a published version. Archive stops future admissions. Already-admitted runs retain their snapshot. |
+| Draft-test run | admitted → running → succeeded or failed. The database enforces transition order and preserves terminal state. Dispatch is planned. |
 | Run | queued → running → succeeded or failed. queued or running → cancelling → cancelled. A system deadline or exhausted retry budget can end in failed after active work settles. |
 | Step | pending → ready or skipped. ready → running. running → succeeded, failed, retry_wait, or cancelled. retry_wait → ready after due time. pending, ready and retry_wait can be cancelled before claim. |
 

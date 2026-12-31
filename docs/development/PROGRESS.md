@@ -586,6 +586,48 @@ Added graph limits for saves and publication. [Hosted PostgreSQL CI](https://git
 
 ## Phase 3 · Draft-test run status
 
+**Status** · Committed and pushed in 8ccf8f3
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52521775748) passed live status, requester isolation, and access revocation.
+
+## Draft-test execution status transitions
+
+**Status** · Committed and pushed in a4f83a0
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52755278586) applied the lifecycle migration and passed competing starts, terminal-state, and workspace isolation tests.
+
+## Draft-test dispatch outbox
+
+**Status** · Committed and pushed in db19b5f
+
+[Hosted PostgreSQL CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52755972590) applied the outbox migration and passed live rollback and retry assertions.
+
+## Draft-test Redis relay
+
+**Status** · Committed and pushed in 7340208
+
+[Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52794383872) applied the lease migration and passed live PostgreSQL and Redis retry and deduplication tests.
+
+## Draft-test worker consumption
+
+**Status** · Committed and pushed in 5444957
+
+[Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52799182668) passed live successful runs, duplicate delivery, and invalid-snapshot tests.
+
+## Draft-test Redis job recovery
+
+**Status** · Committed and pushed in 6de3141
+
+[Hosted infrastructure CI](https://github.com/KrishnaDs007/flowengine-studio/actions/runs/52912123263) applied the recovery migration and passed lost-job recovery, deduplication, and terminal-run exclusion.
+
+## Durable draft-test steps
+
 **Status** · Ready for review
 
-Added requester-only reads of draft-test admission status. Dispatch, execution transitions, and hosted verification are pending.
+Added completed step records that commit with a successful draft-test run. Attempts and output persistence are planned. Hosted verification is pending.
+
+## Draft-test step history
+
+**Status** · Ready for review
+
+Added an ordered read-only view of completed steps for the requesting editor. Hosted verification is pending.

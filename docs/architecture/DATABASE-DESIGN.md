@@ -14,6 +14,7 @@ Each session belongs to a user and stores a unique hash of its opaque token, a c
 | workflow_versions, workflow_draft_snapshots | Immutable graph copies and node contract versions. Published versions use a unique number within a workflow. Private draft snapshots retain their source revision. |
 | trigger_bindings, trigger_receipts | Bind published versions at admission. Unique trigger and delivery ID or scheduled occurrence. |
 | runs, run_steps, step_attempts | Persist graph snapshot, actor, source and status. Unique step by run and node. Separate attempts with lease expiry and fencing generation. |
+| workflow_draft_test_steps | Completed draft-test nodes in execution order. Each step inherits scope from its owning run. |
 | run_events, outbox | Unique per-run sequence. Outbox rows have availability, lease, dispatch generation and retry metadata. |
 | credentials, credential_versions | Workspace scope, encrypted payload and wrapped key metadata. Keep secret values out of graphs. |
 | audit_events, usage counters | Tenant-scoped audit metadata and atomic quota counters. |

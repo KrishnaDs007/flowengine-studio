@@ -472,6 +472,14 @@ test(
             throw new Error('Run admission failed');
           }),
       };
+      const dispatchRecords = () =>
+        database.query(
+          `SELECT dispatch.run_id, dispatch.dispatched_at
+           FROM workflow_draft_test_dispatches AS dispatch
+           JOIN workflow_draft_test_runs AS run ON run.id = dispatch.run_id
+           WHERE run.organization_id = $1 AND run.workspace_id = $2 AND run.workflow_id = $3`,
+          [organization, workspace, draft.workflowId],
+        );
       const admissionKey = 'draft-test-fixture';
       const admissionRequest = (ws = workspace, sessionCookie = targetCookie) =>
         request(app.getHttpServer())
@@ -494,6 +502,7 @@ test(
         /Run admission failed/,
       );
       assert.deepEqual((await runRecords()).rows, []);
+      assert.deepEqual((await dispatchRecords()).rows, []);
       assert.deepEqual((await snapshots()).rows, expectedSnapshots);
       await admissionRequest()
         .set('Idempotency-Key', admissionKey)
@@ -542,6 +551,13 @@ test(
         request(app.getHttpServer())
           .get(statusPath(ws, workflowId, runId))
           .set('Cookie', sessionCookie);
+      const stepHistory = (ws = workspace, sessionCookie = targetCookie) =>
+        request(app.getHttpServer())
+          .get(`${statusPath(ws, draft.workflowId, run.runId)}/steps`)
+          .set('Cookie', sessionCookie);
+      await stepHistory()
+        .expect('Cache-Control', 'no-store')
+        .expect(200, { items: [] });
       const admitted = await runStatus()
         .expect('Cache-Control', 'no-store')
         .expect(200);
@@ -552,6 +568,9 @@ test(
         sourceDraftRevision: 2,
         admittedAt: admitted.body.admittedAt,
         status: 'admitted',
+        startedAt: null,
+        finishedAt: null,
+        failureCode: null,
       });
       await request(app.getHttpServer())
         .get(statusPath(workspace, draft.workflowId, run.runId))
@@ -628,7 +647,105 @@ test(
       assert.deepEqual((await runRecords()).rows, [
         { id: run.runId, snapshot_id: run.snapshotId, requested_by_id: target },
       ]);
+      assert.deepEqual((await dispatchRecords()).rows, [
+        { run_id: run.runId, dispatched_at: null },
+      ]);
       expectedSnapshots.push({ id: run.snapshotId, graph: savedDraft.graph });
+      const transitionRun = (runId, next, scope = targetScope) =>
+        postgres.transitionDraftTestRun(scope, draft.workflowId, runId, next);
+      assert.equal(
+        await transitionRun(run.runId, { status: 'succeeded' }),
+        false,
+      );
+      assert.equal(
+        await transitionRun(
+          run.runId,
+          { status: 'running' },
+          {
+            organizationId: otherOrganization,
+            workspaceId: otherWorkspace,
+          },
+        ),
+        false,
+      );
+      const starts = await Promise.all([
+        transitionRun(run.runId, { status: 'running' }),
+        transitionRun(run.runId, { status: 'running' }),
+      ]);
+      assert.deepEqual(starts.sort(), [false, true]);
+      const running = await runStatus().expect(200);
+      assert.equal(running.body.status, 'running');
+      assert.ok(running.body.startedAt >= admitted.body.admittedAt);
+      assert.equal(running.body.finishedAt, null);
+      assert.equal(
+        await transitionRun(run.runId, { status: 'succeeded' }),
+        true,
+      );
+      assert.equal(
+        await transitionRun(run.runId, {
+          status: 'failed',
+          failureCode: 'NODE_FAILED',
+        }),
+        false,
+      );
+      const succeeded = await runStatus().expect(200);
+      assert.equal(succeeded.body.status, 'succeeded');
+      assert.ok(succeeded.body.finishedAt >= running.body.startedAt);
+      assert.equal(succeeded.body.startedAt, running.body.startedAt);
+      assert.equal(succeeded.body.failureCode, null);
+      await database.query(
+        `INSERT INTO workflow_draft_test_steps (run_id, position, node_id, node_type, contract_version, completed_at)
+         VALUES ($1, 2, 'end', 'output.result', 1, $2), ($1, 1, 'start', 'trigger.manual', 1, $2)`,
+        [run.runId, succeeded.body.finishedAt],
+      );
+      await stepHistory().expect(200, {
+        items: [
+          {
+            position: 1,
+            nodeId: 'start',
+            nodeType: 'trigger.manual',
+            contractVersion: 1,
+            completedAt: succeeded.body.finishedAt,
+          },
+          {
+            position: 2,
+            nodeId: 'end',
+            nodeType: 'output.result',
+            contractVersion: 1,
+            completedAt: succeeded.body.finishedAt,
+          },
+        ],
+      });
+      const failedRun = await admitDraftTestRun(
+        postgres,
+        targetScope,
+        draft.workflowId,
+        2,
+        'failure-status-fixture',
+      );
+      expectedSnapshots.push({
+        id: failedRun.snapshotId,
+        graph: savedDraft.graph,
+      });
+      assert.equal(
+        await transitionRun(failedRun.runId, { status: 'running' }),
+        true,
+      );
+      assert.equal(
+        await transitionRun(failedRun.runId, {
+          status: 'failed',
+          failureCode: 'NODE_FAILED',
+        }),
+        true,
+      );
+      const failure = await runStatus(
+        workspace,
+        draft.workflowId,
+        failedRun.runId,
+      ).expect(200);
+      assert.equal(failure.body.status, 'failed');
+      assert.equal(failure.body.failureCode, 'NODE_FAILED');
+      assert.ok(failure.body.finishedAt >= failure.body.startedAt);
       expectedSnapshots.sort((left, right) => left.id.localeCompare(right.id));
       assert.deepEqual((await snapshots()).rows, expectedSnapshots);
       const visible = await discovery(targetCookie)
@@ -1068,6 +1185,7 @@ test(
       );
       const revoked = await remove().expect(204);
       await runStatus().expect(404);
+      await stepHistory().expect(404);
       await history(organization, targetCookie).expect(404);
       await eventDetails(existingEvent.id, targetCookie).expect(404);
       await organizationWorkspaces(organization).expect(200, {
@@ -1524,6 +1642,8 @@ test(
         run.runId,
         otherEditorCookie,
       ).expect(404);
+      await stepHistory(workspace, otherEditorCookie).expect(404);
+      await stepHistory(siblingWorkspace, demotedCookie).expect(404);
       await validAdmissionRequest(siblingWorkspace, demotedCookie)
         .send({ expectedRevision: 3 })
         .expect(404);
